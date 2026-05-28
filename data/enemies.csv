@@ -1,0 +1,4 @@
+id,name,max_hp,gold_reward,exp_reward,equipment_reward,action_set_id,sprite,sprite_width,sprite_height
+goblin_raider,Goblin Raider,420,80,35,Crystal Shard,goblin_basic,assets/sprites/enemies/goblin-raider.png,233,218
+crystal_knight,Crystal Knight,620,160,70,Crystal Shard,crystal_knight,assets/sprites/enemies/crystal-knight.png,265,291
+iron_ogre,Iron Ogre,980,240,105,Ogre Plate,iron_ogre,assets/sprites/enemies/iron-ogre.png,285,291

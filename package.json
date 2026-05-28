@@ -1,0 +1,33 @@
+{
+  "name": "director-avatar",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev:frontend": "vite --config frontend/vite.config.js --host 127.0.0.1 --port 5173",
+    "build:frontend": "vite build --config frontend/vite.config.js",
+    "build:pages": "vite build --config frontend/vite.config.js",
+    "dev:worker": "set XDG_CONFIG_HOME=.wrangler-config&& wrangler dev --config wrangler.toml",
+    "check:worker": "tsc --noEmit -p worker/tsconfig.json",
+    "dry:worker": "set XDG_CONFIG_HOME=.wrangler-config&& wrangler deploy --dry-run --config wrangler.toml",
+    "db:migrate:local": "set XDG_CONFIG_HOME=.wrangler-config&& wrangler d1 migrations apply director-avatar --local --config wrangler.toml",
+    "db:migrate:remote": "set XDG_CONFIG_HOME=.wrangler-config&& wrangler d1 migrations apply director-avatar --remote --config wrangler.toml",
+    "db:tables:local": "set XDG_CONFIG_HOME=.wrangler-config&& wrangler d1 execute director-avatar --local --config wrangler.toml --command \"SELECT name FROM sqlite_master WHERE type='table' ORDER BY name;\"",
+    "db:counts:local": "set XDG_CONFIG_HOME=.wrangler-config&& wrangler d1 execute director-avatar --local --config wrangler.toml --command \"SELECT (SELECT COUNT(*) FROM rules) AS rules, (SELECT COUNT(*) FROM documents) AS documents, (SELECT COUNT(*) FROM document_chunks) AS document_chunks, (SELECT COUNT(*) FROM conversations) AS conversations, (SELECT COUNT(*) FROM messages) AS messages, (SELECT COUNT(*) FROM reports) AS reports;\"",
+    "data:import:local": "node scripts/import-data.mjs --local",
+    "data:import:remote": "node scripts/import-data.mjs --remote"
+  },
+  "dependencies": {
+    "@vitejs/plugin-react": "^5.0.0",
+    "typescript": "^5.9.0",
+    "vite": "^7.0.0",
+    "wrangler": "^4.0.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20260525.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0"
+  }
+}

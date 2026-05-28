@@ -1,0 +1,8 @@
+id,name,type,danger,hint,target_rule,range_rule,attack_modifier,effect_type,damage_type,provokeable,interruptible
+front_cleave,Front Cleave,Range / Physical,Med,Move out of the flashing front side.,none,front_half,1.80,damage,Physical,false,false
+random_strike,Savage Strike,Single / Physical,Med,Single target attack. Provoke can redirect it.,single_random,single,1.90,damage,Physical,true,false
+heavy_smash,Heavy Smash,Tankbuster / Physical,High,Tank must survive with Guard Wall healing or support.,tankbuster,single,2.25,damage,Physical,false,false
+earth_roar,Earth Roar,All / Physical,Med,Party-wide hit. Cannot be provoked.,party,all,1.35,damage,Physical,false,false
+stack_marker,Crushing Meteor,Stack / Magic,High,Gather on target. Cannot be provoked.,fixed_random,stack_cell,2.80,stack_damage,Magic,false,false
+brutal_cast,Brutal Cast,Cast / Magic / Interruptible,High,Use Leg Sweep before it resolves.,party,all,2.05,damage,Magic,false,true
+crush_armor,Crush Armor,Role Target / Physical,Med,Aims at a weaker member. Guard or heal them.,weak_non_tank,single,1.65,debuff,Physical,false,false

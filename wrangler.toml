@@ -1,0 +1,12 @@
+name = "director-avatar"
+main = "worker/src/index.ts"
+compatibility_date = "2026-05-25"
+
+[assets]
+directory = "frontend/dist"
+binding = "ASSETS"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "director-avatar"
+database_id = "replace-with-cloudflare-d1-database-id"
