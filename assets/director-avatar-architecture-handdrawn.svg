@@ -1,0 +1,165 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1000" viewBox="0 0 1600 1000" role="img" aria-labelledby="title desc">
+  <title id="title">DirectorAvatar Current Architecture</title>
+  <desc id="desc">Hand-drawn style architecture diagram showing Browser UI, Cloudflare Worker, D1, Pinecone, Gemini, Worker secrets, project docs, deployment, and director approval.</desc>
+  <defs>
+    <filter id="paper" x="-5%" y="-5%" width="110%" height="110%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.018" numOctaves="3" seed="8" result="noise"/>
+      <feColorMatrix in="noise" type="saturate" values="0"/>
+      <feBlend in="SourceGraphic" mode="multiply"/>
+    </filter>
+    <filter id="wobble" x="-8%" y="-8%" width="116%" height="116%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.032" numOctaves="2" seed="4" result="noise"/>
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="2.1" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8.4" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#2b2b2b"/>
+    </marker>
+    <style>
+      .page { fill: #faf5e8; }
+      .title { font: 700 40px "Segoe Print", "Comic Sans MS", cursive; fill: #1f2933; letter-spacing: 0; }
+      .subtitle { font: 600 18px "Segoe Print", "Comic Sans MS", cursive; fill: #5f6c72; letter-spacing: 0; }
+      .box-title { font: 700 25px "Segoe Print", "Comic Sans MS", cursive; fill: #1f2933; letter-spacing: 0; }
+      .box-sub { font: 600 17px "Segoe Print", "Comic Sans MS", cursive; fill: #3f4b52; letter-spacing: 0; }
+      .small { font: 600 15px "Segoe Print", "Comic Sans MS", cursive; fill: #48545b; letter-spacing: 0; }
+      .tiny { font: 600 13px "Segoe Print", "Comic Sans MS", cursive; fill: #526066; letter-spacing: 0; }
+      .label { font: 700 14px "Segoe Print", "Comic Sans MS", cursive; fill: #27323a; letter-spacing: 0; }
+      .ink { stroke: #2b2b2b; stroke-width: 3.2; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+      .thin { stroke: #2b2b2b; stroke-width: 2.1; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+      .arrow { stroke: #2b2b2b; stroke-width: 3; fill: none; marker-end: url(#arrow); stroke-linecap: round; stroke-linejoin: round; }
+      .dash { stroke-dasharray: 10 9; }
+      .front { fill: #f8d7a4; }
+      .worker { fill: #cfe8f3; }
+      .d1 { fill: #d9ead3; }
+      .pine { fill: #e4d4f4; }
+      .gem { fill: #ffd5d5; }
+      .secret { fill: #f7e7a5; }
+      .deploy { fill: #dde3ea; }
+      .data { fill: #d6f0e6; }
+      .review { fill: #f7cfbe; }
+      .note { fill: #fffaf0; }
+    </style>
+  </defs>
+
+  <rect class="page" x="0" y="0" width="1600" height="1000" filter="url(#paper)"/>
+  <g filter="url(#wobble)">
+    <text class="title" x="65" y="72">DirectorAvatar - current architecture</text>
+    <text class="subtitle" x="68" y="105">Frontend -> Worker only. D1 = truth. Pinecone = search index. Gemini = generation + embeddings.</text>
+
+    <rect class="front" x="70" y="225" width="280" height="330" rx="22"/>
+    <rect class="ink" x="70" y="225" width="280" height="330" rx="22"/>
+    <path class="thin" d="M95 280 C155 272 275 274 326 280"/>
+    <text class="box-title" x="105" y="270">Browser UI</text>
+    <text class="box-sub" x="105" y="323">React / Vite</text>
+    <text class="small" x="105" y="360">Chat bot screen</text>
+    <text class="small" x="105" y="388">Learning Mode</text>
+    <text class="small" x="105" y="416">Output Mode</text>
+    <text class="small" x="105" y="444">Approval queue</text>
+    <text class="small" x="105" y="472">Reports + dashboard</text>
+    <text class="tiny" x="105" y="520">No Gemini or Pinecone keys</text>
+
+    <rect class="worker" x="455" y="170" width="370" height="455" rx="24"/>
+    <rect class="ink" x="455" y="170" width="370" height="455" rx="24"/>
+    <text class="box-title" x="490" y="215">Cloudflare Worker</text>
+    <text class="box-sub" x="490" y="252">API + control layer</text>
+    <rect class="note" x="490" y="280" width="300" height="250" rx="15"/>
+    <rect class="thin" x="490" y="280" width="300" height="250" rx="15"/>
+    <text class="small" x="515" y="318">handleChat()</text>
+    <text class="small" x="515" y="348">saveMessage()</text>
+    <text class="small" x="515" y="378">retrieveRelevantDirection()</text>
+    <text class="small" x="515" y="408">callGemini()</text>
+    <text class="small" x="515" y="438">createProposedRule()</text>
+    <text class="small" x="515" y="468">approveRule()</text>
+    <text class="small" x="515" y="498">upsertToPinecone()</text>
+    <text class="tiny" x="490" y="575">Builds prompts, validates output, stores results</text>
+
+    <rect class="d1" x="910" y="145" width="330" height="305" rx="24"/>
+    <rect class="ink" x="910" y="145" width="330" height="305" rx="24"/>
+    <text class="box-title" x="945" y="190">Cloudflare D1</text>
+    <text class="box-sub" x="945" y="225">Source of truth</text>
+    <text class="small" x="945" y="265">Approved rules</text>
+    <text class="small" x="945" y="293">Proposed / rejected rules</text>
+    <text class="small" x="945" y="321">Official docs + chunks</text>
+    <text class="small" x="945" y="349">Conversations + messages</text>
+    <text class="small" x="945" y="377">Review items + reports</text>
+    <text class="tiny" x="945" y="417">If D1 and Pinecone conflict: D1 wins</text>
+
+    <rect class="pine" x="910" y="535" width="330" height="245" rx="24"/>
+    <rect class="ink" x="910" y="535" width="330" height="245" rx="24"/>
+    <text class="box-title" x="945" y="580">Pinecone</text>
+    <text class="box-sub" x="945" y="615">Vector search index</text>
+    <text class="small" x="945" y="655">Approved rule vectors</text>
+    <text class="small" x="945" y="683">Document chunk vectors</text>
+    <text class="small" x="945" y="711">Returns ids + scores</text>
+    <text class="tiny" x="945" y="746">Worker loads full D1 records after match</text>
+
+    <rect class="gem" x="1310" y="315" width="245" height="190" rx="22"/>
+    <rect class="ink" x="1310" y="315" width="245" height="190" rx="22"/>
+    <text class="box-title" x="1340" y="360">Gemini API</text>
+    <text class="small" x="1340" y="398">Generation model</text>
+    <text class="tiny" x="1340" y="424">gemini-2.5-flash</text>
+    <text class="small" x="1340" y="458">Embedding model</text>
+    <text class="tiny" x="1340" y="484">Gemini Embedding 2</text>
+
+    <rect class="review" x="1305" y="95" width="215" height="160" rx="22"/>
+    <rect class="ink" x="1305" y="95" width="215" height="160" rx="22"/>
+    <text class="box-title" x="1340" y="140">Director</text>
+    <text class="small" x="1340" y="178">Approves / edits</text>
+    <text class="small" x="1340" y="206">Rejects proposals</text>
+    <text class="tiny" x="1340" y="235">Approved only = official</text>
+
+    <rect class="data" x="70" y="710" width="280" height="190" rx="22"/>
+    <rect class="ink" x="70" y="710" width="280" height="190" rx="22"/>
+    <text class="box-title" x="105" y="755">Project docs</text>
+    <text class="small" x="105" y="795">data/ folder</text>
+    <text class="small" x="105" y="823">Markdown + CSV imports</text>
+    <text class="small" x="105" y="851">Official source material</text>
+    <text class="tiny" x="105" y="880">Import -> D1, then reindex</text>
+
+    <rect class="deploy" x="455" y="735" width="325" height="165" rx="22"/>
+    <rect class="ink" x="455" y="735" width="325" height="165" rx="22"/>
+    <text class="box-title" x="490" y="780">GitHub + deploy</text>
+    <text class="small" x="490" y="820">GitHub stores code</text>
+    <text class="small" x="490" y="848">Wrangler / GitHub Actions</text>
+    <text class="small" x="490" y="876">Deploys Worker + assets</text>
+
+    <rect class="secret" x="1310" y="665" width="245" height="150" rx="22"/>
+    <rect class="ink" x="1310" y="665" width="245" height="150" rx="22"/>
+    <text class="box-title" x="1340" y="710">Worker secrets</text>
+    <text class="tiny" x="1340" y="742">GEMINI_API_KEY</text>
+    <text class="tiny" x="1340" y="766">PINECONE_API_KEY</text>
+    <text class="tiny" x="1340" y="790">PINECONE_INDEX_HOST</text>
+
+    <path class="arrow" d="M350 350 C395 340 415 332 455 325"/>
+    <text class="label" x="370" y="318">chat / API request</text>
+    <path class="arrow" d="M455 450 C410 463 390 480 350 495"/>
+    <text class="label" x="370" y="480">answer / pending items</text>
+
+    <path class="arrow" d="M825 260 C850 250 880 245 910 240"/>
+    <text class="label" x="842" y="228">D1 read/write</text>
+    <path class="arrow" d="M825 560 C850 585 875 612 910 640"/>
+    <text class="label" x="835" y="606">Pinecone search + upsert</text>
+
+    <path class="arrow" d="M825 220 C1010 92 1210 130 1310 350"/>
+    <text class="label" x="1010" y="128">Gemini call: prompt + context -> answer</text>
+
+    <path class="arrow" d="M1305 190 C1280 210 1265 230 1240 268"/>
+    <text class="label" x="1254" y="213">approve</text>
+
+    <path class="arrow" d="M350 805 C390 805 420 810 455 820"/>
+    <text class="label" x="370" y="785">import docs</text>
+    <path class="arrow" d="M780 810 C835 785 870 735 910 690"/>
+    <text class="label" x="795" y="770">reindex to Pinecone</text>
+    <path class="arrow" d="M780 770 C825 670 860 515 910 415"/>
+    <text class="label" x="795" y="635">migrate/import to D1</text>
+
+    <path class="arrow" d="M610 735 C575 685 565 650 565 625"/>
+    <text class="label" x="575" y="695">deploy</text>
+
+    <path class="thin dash" d="M1310 735 C1160 735 975 670 825 575"/>
+    <path class="thin dash" d="M1370 665 C1325 600 1325 540 1350 505"/>
+    <text class="label" x="1285" y="848">secrets stay server-side</text>
+
+    <path class="thin dash" d="M95 944 C360 958 610 950 805 958 C1025 966 1245 963 1505 945"/>
+    <text class="subtitle" x="95" y="936">Main chat path: Browser -> Worker -> D1 + Pinecone -> Gemini -> Worker -> D1 -> Browser</text>
+  </g>
+</svg>

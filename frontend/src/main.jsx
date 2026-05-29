@@ -227,6 +227,33 @@ function App() {
     }
   }
 
+  function handleDraftKeyDown(event) {
+    if (event.key !== "Enter" || event.ctrlKey) {
+      return;
+    }
+
+    event.preventDefault();
+
+    if (draft.trim() && !isSending) {
+      event.currentTarget.form?.requestSubmit();
+    }
+  }
+
+  function handleRestartConversation() {
+    setConversationIds((current) => {
+      const next = { ...current };
+      delete next[mode];
+      return next;
+    });
+    setMessages((current) => ({
+      ...current,
+      [mode]: starterMessages[mode]
+    }));
+    setDraft("");
+    setError("");
+    setLastConfidence("Proposal");
+  }
+
   async function handleRuleAction(ruleId, action) {
     setError("");
 
@@ -441,17 +468,41 @@ function App() {
 
   async function handlePineconeReindex() {
     setIsTestingApi(true);
-    setApiTestStatus("Reindexing Pinecone...");
+    setApiTestStatus("Syncing changed D1 data...");
 
     try {
-      const payload = await apiRequest("/api/pinecone/reindex", {
-        method: "POST",
-        body: JSON.stringify({
-          apiOptions: toApiOptions(apiSettings)
-        })
-      });
+      let totalUpserted = 0;
+      let totalDeleted = 0;
+      let totalChunks = 0;
+      let totalRules = 0;
+      let hasMore = true;
+      let pass = 0;
+      let lastMode = "incremental";
+
+      while (hasMore && pass < 60) {
+        pass += 1;
+        setApiTestStatus(
+          `Changed-data sync batch ${pass}...`
+        );
+
+        const payload = await apiRequest("/api/pinecone/reindex", {
+          method: "POST",
+          body: JSON.stringify({
+            apiOptions: toApiOptions(apiSettings),
+            limit: 2
+          })
+        });
+
+        totalUpserted += payload.reindex.upserted ?? 0;
+        totalDeleted += payload.reindex.deleted ?? 0;
+        totalChunks += payload.reindex.chunks ?? 0;
+        totalRules += payload.reindex.rules ?? 0;
+        hasMore = Boolean(payload.reindex.hasMore);
+        lastMode = payload.reindex.mode ?? lastMode;
+      }
+
       setApiTestStatus(
-        `Pinecone indexed ${payload.reindex.upserted} items (${payload.reindex.chunks} chunks, ${payload.reindex.rules} rules).`
+        `Pinecone ${lastMode} sync complete: ${totalUpserted} upserted, ${totalDeleted} deleted (${totalChunks} chunks, ${totalRules} rules).`
       );
     } catch (err) {
       setApiTestStatus(
@@ -523,9 +574,14 @@ function App() {
               <p className="section-label">{mode} Mode</p>
               <h2>{mode === "Learning" ? "Teach direction" : "Ask direction"}</h2>
             </div>
-            <span className="confidence-badge">
-              {mode === "Learning" ? "Proposal" : lastConfidence}
-            </span>
+            <div className="chat-header-actions">
+              <button onClick={handleRestartConversation} type="button">
+                Refresh
+              </button>
+              <span className="confidence-badge">
+                {mode === "Learning" ? "Proposal" : lastConfidence}
+              </span>
+            </div>
           </div>
 
           <div className="message-list" aria-live="polite">
@@ -549,6 +605,7 @@ function App() {
             <textarea
               disabled={isSending}
               id="message"
+              onKeyDown={handleDraftKeyDown}
               onChange={(event) => setDraft(event.target.value)}
               placeholder={
                 mode === "Learning"
@@ -705,8 +762,8 @@ function App() {
           isTestingApi={isTestingApi}
           onChange={handleApiSettingChange}
           onClose={() => setIsApiOptionsOpen(false)}
-          onProbe={handleApiProbe}
-          onReindex={handlePineconeReindex}
+            onProbe={handleApiProbe}
+            onReindex={handlePineconeReindex}
         />
       ) : null}
     </main>
@@ -920,7 +977,7 @@ function ApiOptionsDialog({
               onClick={onReindex}
               type="button"
             >
-              Reindex D1 Data
+              Sync Changed D1 Data
             </button>
           </section>
         </div>

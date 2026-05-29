@@ -159,6 +159,68 @@ Enemy threat hits should be tuned around clear pass / fail counterplay.
 
 ---
 
+### Player Damage Formula
+
+The runtime player-to-enemy damage formula should be readable from CSV data.
+
+Required sheets:
+
+- Player/job info: `data/jobs.csv`
+- Player action info: `data/player_actions.csv`
+- Enemy info: `data/enemies.csv`
+
+Formula:
+
+```text
+raw = action.power + attacker.stat - enemy.defenseStat
+modified = raw * positionMultiplier * statusMultiplier
+damage = round(max(1, modified))
+```
+
+Stat selection:
+
+| Action effect_type | Attacker stat | Enemy defense stat |
+|---|---|---|
+| physical | attack | defense |
+| interrupt, when not interrupting | attack | defense |
+| jump landing | attack | defense |
+| dot first hit | attack + half magic | defense |
+| magic | magic | magic_defense |
+| magicWeak | magic | magic_defense |
+
+Position multiplier:
+
+| Position | Multiplier |
+|---|---:|
+| Front | 1.00 |
+| Side | 1.10 |
+| Behind | 1.25 |
+
+Status multiplier:
+
+| Status | Multiplier |
+|---|---:|
+| Focus on next magic action | x1.55 |
+| Enemy weakened | x1.12 |
+| None | x1.00 |
+
+Manual example:
+
+```text
+BLM Fire vs Iron Ogre from side, no status:
+action.power = 46
+BLM magic = 28
+Iron Ogre magic_defense = 12
+side multiplier = 1.10
+
+damage = round(max(1, (46 + 28 - 12) * 1.10))
+damage = 68
+```
+
+Damage-over-time actions can have a separate follow-up tick value. The first hit uses `power + attack + half magic - defense`, then applies position and status multipliers.
+
+---
+
 
 ---
 

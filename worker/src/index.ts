@@ -1,6 +1,7 @@
 export interface Env {
   ASSETS?: Fetcher;
   DB?: D1Database;
+  director_avatar?: D1Database;
   GEMINI_API_KEY?: string;
   GEMINI_MODEL?: string;
   PINECONE_API_KEY?: string;
@@ -66,6 +67,23 @@ interface ReviewItemRow {
   priority: string;
   status: string;
   created_at: string;
+  updated_at: string;
+}
+
+interface MessageRow {
+  id: string;
+  conversation_id: string;
+  role: "user" | "assistant" | "system";
+  content: string;
+  confidence: Confidence | null;
+  created_at: string;
+}
+
+interface PineconeIndexStateRow {
+  vector_id: string;
+  source_type: "document" | "rule";
+  source_id: string;
+  content_hash: string;
   updated_at: string;
 }
 
@@ -200,6 +218,10 @@ const dbUnavailable = () =>
     },
     { status: 503 }
   );
+
+function getDb(env: Env) {
+  return env.DB ?? env.director_avatar ?? null;
+}
 
 async function readJson(request: Request): Promise<Record<string, unknown>> {
   const contentType = request.headers.get("content-type") ?? "";
@@ -641,6 +663,14 @@ async function listDocuments(db: D1Database) {
   return (result.results ?? []).map(toDocument);
 }
 
+async function listActiveDocumentRows(db: D1Database) {
+  const result = await db
+    .prepare("SELECT * FROM documents WHERE status = 'active' ORDER BY title ASC")
+    .all<DocumentRow>();
+
+  return result.results ?? [];
+}
+
 async function listRelevantDocumentChunks(db: D1Database, query: string) {
   const result = await db
     .prepare(
@@ -672,6 +702,22 @@ async function listAllActiveDocumentChunks(db: D1Database) {
     .prepare(
       "SELECT c.*, d.title, d.source_path FROM document_chunks c JOIN documents d ON d.id = c.document_id WHERE c.status = 'active' AND d.status = 'active' ORDER BY d.title ASC, c.chunk_index ASC"
     )
+    .all<DocumentChunkRow>();
+
+  return result.results ?? [];
+}
+
+async function listActiveDocumentChunksByDocumentIds(db: D1Database, ids: string[]) {
+  if (!ids.length) {
+    return [];
+  }
+
+  const placeholders = ids.map(() => "?").join(", ");
+  const result = await db
+    .prepare(
+      `SELECT c.*, d.title, d.source_path FROM document_chunks c JOIN documents d ON d.id = c.document_id WHERE c.document_id IN (${placeholders}) AND c.status = 'active' AND d.status = 'active' ORDER BY d.title ASC, c.chunk_index ASC`
+    )
+    .bind(...ids)
     .all<DocumentChunkRow>();
 
   return result.results ?? [];
@@ -779,6 +825,22 @@ async function saveMessage(
     .run();
 
   return id;
+}
+
+async function listRecentMessages(db: D1Database, conversationId: string, limit = 8) {
+  const result = await db
+    .prepare(
+      `SELECT * FROM (
+        SELECT * FROM messages
+        WHERE conversation_id = ?
+        ORDER BY created_at DESC
+        LIMIT ?
+      ) ORDER BY created_at ASC`
+    )
+    .bind(conversationId, limit)
+    .all<MessageRow>();
+
+  return result.results ?? [];
 }
 
 async function createProposedRule(db: D1Database, conversationId: string) {
@@ -891,20 +953,90 @@ async function createReport(db: D1Database) {
   return toReport(row);
 }
 
-async function reindexPinecone(env: Env, apiOptions: ApiOptions) {
-  const db = env.DB!;
+async function reindexPinecone(
+  env: Env,
+  apiOptions: ApiOptions,
+  sourceLimit = 2
+) {
+  const db = getDb(env);
   const config = readPineconeConfig(env, apiOptions);
+
+  if (!db) {
+    throw new Error("D1 database binding is unavailable");
+  }
 
   if (!config) {
     throw new Error("Missing Pinecone API key or index host");
   }
 
-  const chunks = await listAllActiveDocumentChunks(db);
+  const documents = await listActiveDocumentRows(db);
   const approvedRules = await listApprovedRules(db);
+  const state = await listPineconeIndexState(db);
+  const ruleHashes = new Map<string, string>();
+
+  for (const rule of approvedRules) {
+    ruleHashes.set(
+      rule.id,
+      await hashText(`${rule.title}\n${rule.category ?? ""}\n${rule.content}`)
+    );
+  }
+
+  const activeDocumentIds = new Set(documents.map((doc) => doc.id));
+  const activeRuleIds = new Set(approvedRules.map((rule) => rule.id));
+  const staleState = state.filter(
+    (row) =>
+      (row.source_type === "document" && !activeDocumentIds.has(row.source_id)) ||
+      (row.source_type === "rule" && !activeRuleIds.has(row.source_id))
+  );
+  const allChangedDocumentIds = documents
+    .filter((doc) => {
+      const rows = state.filter(
+        (row) => row.source_type === "document" && row.source_id === doc.id
+      );
+      return !rows.length || rows.some((row) => row.content_hash !== doc.content_hash);
+    })
+    .map((doc) => doc.id);
+  const allChangedRuleIds = approvedRules
+    .filter((rule) => {
+      const hash = ruleHashes.get(rule.id) ?? "";
+      const rows = state.filter(
+        (row) => row.source_type === "rule" && row.source_id === rule.id
+      );
+      return !rows.length || rows.some((row) => row.content_hash !== hash);
+    })
+    .map((rule) => rule.id);
+  const staleSourceKeys = Array.from(
+    new Set(staleState.map((row) => `${row.source_type}:${row.source_id}`))
+  );
+  const sourceBudget = Math.max(1, Math.min(sourceLimit, 8));
+  let remainingBudget = sourceBudget;
+  const staleSourcesToProcess = staleSourceKeys.slice(0, remainingBudget);
+  remainingBudget -= staleSourcesToProcess.length;
+  const changedDocumentIds = allChangedDocumentIds.slice(0, remainingBudget);
+  remainingBudget -= changedDocumentIds.length;
+  const changedRuleIds = allChangedRuleIds.slice(0, remainingBudget);
+  const chunks = await listActiveDocumentChunksByDocumentIds(db, changedDocumentIds);
+  const rulesToIndex = approvedRules.filter((rule) => changedRuleIds.includes(rule.id));
+  const oldVectorIds = [
+    ...staleState
+      .filter((row) => staleSourcesToProcess.includes(`${row.source_type}:${row.source_id}`))
+      .map((row) => row.vector_id),
+    ...state
+      .filter(
+        (row) =>
+          (row.source_type === "document" && changedDocumentIds.includes(row.source_id)) ||
+          (row.source_type === "rule" && changedRuleIds.includes(row.source_id))
+      )
+      .map((row) => row.vector_id)
+  ];
   const items = [
     ...chunks.map((chunk) => ({
       id: `chunk:${chunk.id}`,
       text: `${chunk.title}\n${chunk.heading ?? ""}\n${chunk.content}`,
+      sourceType: "document" as const,
+      sourceId: chunk.document_id,
+      contentHash:
+        documents.find((doc) => doc.id === chunk.document_id)?.content_hash ?? "",
       metadata: {
         kind: "chunk",
         sourceId: chunk.id,
@@ -912,9 +1044,12 @@ async function reindexPinecone(env: Env, apiOptions: ApiOptions) {
         sourcePath: chunk.source_path ?? ""
       }
     })),
-    ...approvedRules.map((rule) => ({
+    ...rulesToIndex.map((rule) => ({
       id: `rule:${rule.id}`,
       text: `${rule.title}\n${rule.category ?? ""}\n${rule.content}`,
+      sourceType: "rule" as const,
+      sourceId: rule.id,
+      contentHash: ruleHashes.get(rule.id) ?? "",
       metadata: {
         kind: "rule",
         sourceId: rule.id,
@@ -924,6 +1059,16 @@ async function reindexPinecone(env: Env, apiOptions: ApiOptions) {
     }))
   ];
   let upserted = 0;
+  let deleted = 0;
+
+  for (let index = 0; index < oldVectorIds.length; index += 100) {
+    const ids = Array.from(new Set(oldVectorIds.slice(index, index + 100)));
+
+    if (ids.length) {
+      await pineconeRequest(env, apiOptions, "/vectors/delete", { ids });
+      deleted += ids.length;
+    }
+  }
 
   for (let index = 0; index < items.length; index += 25) {
     const batch = items.slice(index, index + 25);
@@ -952,12 +1097,76 @@ async function reindexPinecone(env: Env, apiOptions: ApiOptions) {
     upserted += vectors.length;
   }
 
+  await replacePineconeIndexState(
+    db,
+    Array.from(new Set(oldVectorIds)),
+    items.map((item) => ({
+      vectorId: item.id,
+      sourceType: item.sourceType,
+      sourceId: item.sourceId,
+      contentHash: item.contentHash
+    }))
+  );
+
   return {
     upserted,
+    deleted,
     chunks: chunks.length,
-    rules: approvedRules.length,
+    rules: rulesToIndex.length,
+    hasMore:
+      staleSourceKeys.length > staleSourcesToProcess.length ||
+      allChangedDocumentIds.length > changedDocumentIds.length ||
+      allChangedRuleIds.length > changedRuleIds.length,
+    remainingSources:
+      Math.max(0, staleSourceKeys.length - staleSourcesToProcess.length) +
+      Math.max(0, allChangedDocumentIds.length - changedDocumentIds.length) +
+      Math.max(0, allChangedRuleIds.length - changedRuleIds.length),
+    mode: "incremental",
     indexHost: config.host
   };
+}
+
+async function listPineconeIndexState(db: D1Database) {
+  const result = await db
+    .prepare("SELECT * FROM pinecone_index_state ORDER BY source_type, source_id")
+    .all<PineconeIndexStateRow>();
+
+  return result.results ?? [];
+}
+
+async function replacePineconeIndexState(
+  db: D1Database,
+  oldVectorIds: string[],
+  rows: Array<{
+    vectorId: string;
+    sourceType: "document" | "rule";
+    sourceId: string;
+    contentHash: string;
+  }>
+) {
+  for (const id of oldVectorIds) {
+    await db
+      .prepare("DELETE FROM pinecone_index_state WHERE vector_id = ?")
+      .bind(id)
+      .run();
+  }
+
+  for (const row of rows) {
+    await db
+      .prepare(
+        "INSERT INTO pinecone_index_state (vector_id, source_type, source_id, content_hash, updated_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT(vector_id) DO UPDATE SET source_type = excluded.source_type, source_id = excluded.source_id, content_hash = excluded.content_hash, updated_at = excluded.updated_at"
+      )
+      .bind(row.vectorId, row.sourceType, row.sourceId, row.contentHash, now())
+      .run();
+  }
+}
+
+async function hashText(value: string) {
+  const encoded = new TextEncoder().encode(value);
+  const digest = await crypto.subtle.digest("SHA-256", encoded);
+  return Array.from(new Uint8Array(digest))
+    .map((byte) => byte.toString(16).padStart(2, "0"))
+    .join("");
 }
 
 function buildFallbackChatAnswer(
@@ -1001,7 +1210,8 @@ function buildFallbackChatAnswer(
 function buildLearningPrompt(
   message: string,
   relatedDirection: ReturnType<typeof toRule>[],
-  documentChunks: DocumentChunkRow[]
+  documentChunks: DocumentChunkRow[],
+  recentMessages: MessageRow[]
 ) {
   return [
     "You are not the director.",
@@ -1035,6 +1245,9 @@ function buildLearningPrompt(
     "Official project database excerpts:",
     formatDocumentChunksForPrompt(documentChunks),
     "",
+    "Recent conversation context:",
+    formatRecentMessagesForPrompt(recentMessages),
+    "",
     "Director message:",
     message
   ].join("\n");
@@ -1043,7 +1256,8 @@ function buildLearningPrompt(
 function buildOutputPrompt(
   message: string,
   relatedDirection: ReturnType<typeof toRule>[],
-  documentChunks: DocumentChunkRow[]
+  documentChunks: DocumentChunkRow[],
+  recentMessages: MessageRow[]
 ) {
   return [
     "You are the Director Avatar.",
@@ -1080,6 +1294,9 @@ function buildOutputPrompt(
     "Official project database excerpts:",
     formatDocumentChunksForPrompt(documentChunks),
     "",
+    "Recent conversation context:",
+    formatRecentMessagesForPrompt(recentMessages),
+    "",
     "Team question:",
     message
   ].join("\n");
@@ -1114,13 +1331,36 @@ function formatDocumentChunksForPrompt(chunks: DocumentChunkRow[]) {
     .join("\n\n");
 }
 
+function formatRecentMessagesForPrompt(messages: MessageRow[]) {
+  if (!messages.length) {
+    return "- No previous messages in this conversation.";
+  }
+
+  return messages
+    .slice(-8)
+    .map((message) => {
+      const role =
+        message.role === "assistant"
+          ? "Director Avatar"
+          : message.role === "user"
+            ? "User"
+            : "System";
+      return `- ${role}: ${normalizeInlineMarkdown(message.content).slice(0, 700)}`;
+    })
+    .join("\n");
+}
+
 async function retrieveRelevantContext(
   env: Env,
   apiOptions: ApiOptions,
   mode: Mode,
   message: string
 ) {
-  const db = env.DB!;
+  const db = getDb(env);
+
+  if (!db) {
+    throw new Error("D1 database binding is unavailable");
+  }
 
   if (!readPineconeConfig(env, apiOptions)) {
     return {
@@ -1324,15 +1564,16 @@ async function buildChatAnswer(
   env: Env,
   apiOptions: ApiOptions,
   mode: Mode,
-  message: string
+  message: string,
+  recentMessages: MessageRow[]
 ): Promise<ChatAnswer> {
   const context = await retrieveRelevantContext(env, apiOptions, mode, message);
   const relatedDirection = context.rules;
   const documentChunks = context.chunks;
   const prompt =
     mode === "learning"
-      ? buildLearningPrompt(message, relatedDirection, documentChunks)
-      : buildOutputPrompt(message, relatedDirection, documentChunks);
+      ? buildLearningPrompt(message, relatedDirection, documentChunks, recentMessages)
+      : buildOutputPrompt(message, relatedDirection, documentChunks, recentMessages);
   const geminiAnswer = await callGemini(env, prompt, apiOptions);
 
   if (!geminiAnswer) {
@@ -1449,8 +1690,15 @@ async function handleChat(request: Request, env: Env, db: D1Database) {
     userRole
   );
 
+  const recentMessages = await listRecentMessages(db, conversationId);
   const userMessageId = await saveMessage(db, conversationId, "user", message, null);
-  const answer = await buildChatAnswer(env, apiOptions, mode, message);
+  const answer = await buildChatAnswer(
+    env,
+    apiOptions,
+    mode,
+    message,
+    recentMessages
+  );
   const proposedRuleIds =
     mode === "learning"
       ? answer.aiProvider === "gemini"
@@ -1583,13 +1831,13 @@ async function handleApi(request: Request, env: Env) {
       ? json({
           ok: true,
           service: "director-avatar-worker",
-          d1Bound: Boolean(env.DB),
+          d1Bound: Boolean(getDb(env)),
           assetsBound: Boolean(env.ASSETS)
         })
       : methodNotAllowed();
   }
 
-  const db = env.DB;
+  const db = getDb(env);
 
   if (!db) {
     return dbUnavailable();
@@ -1615,7 +1863,11 @@ async function handleApi(request: Request, env: Env) {
     const body = await readJson(request);
     return json({
       ok: true,
-      reindex: await reindexPinecone(env, readApiOptions(body))
+      reindex: await reindexPinecone(
+        env,
+        readApiOptions(body),
+        Number(body.limit) || 2
+      )
     });
   }
 

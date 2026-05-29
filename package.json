@@ -7,6 +7,7 @@
     "dev:frontend": "vite --config frontend/vite.config.js --host 127.0.0.1 --port 5173",
     "build:frontend": "vite build --config frontend/vite.config.js",
     "build:pages": "vite build --config frontend/vite.config.js",
+    "deploy:worker": "npm run build:frontend && wrangler deploy --config wrangler.toml",
     "dev:worker": "set XDG_CONFIG_HOME=.wrangler-config&& wrangler dev --config wrangler.toml",
     "check:worker": "tsc --noEmit -p worker/tsconfig.json",
     "dry:worker": "set XDG_CONFIG_HOME=.wrangler-config&& wrangler deploy --dry-run --config wrangler.toml",

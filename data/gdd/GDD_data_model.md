@@ -216,6 +216,62 @@ id,name,job,role,timing,cost_type,cost,power,effect_type,target_rule,description
 
 ---
 
+Player damage actions use `power` plus the matching job stat from `data/jobs.csv`.
+
+Manual damage lookup needs:
+
+- `data/jobs.csv`: `attack`, `magic`
+- `data/player_actions.csv`: `power`, `effect_type`
+- `data/enemies.csv`: `defense`, `magic_defense`
+
+Use the combat formula in `GDD_combat.md`.
+
+---
+
+### Job Info Sheet
+
+Current job CSV schema:
+
+---
+
+```text
+
+---
+
+id,name,role,max_hp,max_resource,resource_type,attack,magic,defense,move_type,sprite,actions
+
+---
+
+```
+
+---
+
+The `attack` stat powers physical player actions. The `magic` stat powers magic player actions. The `defense` stat is used when enemies damage that player slot.
+
+---
+
+### Enemy Info Sheet
+
+Current enemy CSV schema:
+
+---
+
+```text
+
+---
+
+id,name,max_hp,defense,magic_defense,gold_reward,exp_reward,equipment_reward,action_set_id,sprite,sprite_width,sprite_height
+
+---
+
+```
+
+---
+
+The `defense` stat reduces physical player action damage. The `magic_defense` stat reduces magic player action damage. With job stats, action power/type, and enemy defenses, damage for a specific job/action/enemy can be calculated by hand.
+
+---
+
 ### Passive
 
 ---

@@ -12,11 +12,7 @@ const mode = process.argv.includes("--remote") ? "--remote" : "--local";
 
 const supportedExtensions = new Set([".md", ".csv"]);
 
-const files = (await readdir(dataDir, { withFileTypes: true }))
-  .filter((entry) => entry.isFile())
-  .map((entry) => join(dataDir, entry.name))
-  .filter((file) => supportedExtensions.has(extname(file).toLowerCase()))
-  .sort((a, b) => a.localeCompare(b));
+const files = (await listDataFiles(dataDir)).sort((a, b) => a.localeCompare(b));
 
 if (!files.length) {
   throw new Error("No supported files found in data/");
@@ -24,11 +20,7 @@ if (!files.length) {
 
 await mkdir(outDir, { recursive: true });
 
-const statements = [
-  "PRAGMA foreign_keys = ON;",
-  "DELETE FROM document_chunks WHERE document_id IN (SELECT id FROM documents WHERE source_path LIKE 'data/%');",
-  "DELETE FROM documents WHERE source_path LIKE 'data/%';"
-];
+const docs = [];
 
 for (const file of files) {
   const content = await readFile(file, "utf8");
@@ -38,17 +30,28 @@ for (const file of files) {
   const hash = createHash("sha256").update(content).digest("hex");
   const chunks = chunkFile(sourcePath, content);
 
+  docs.push({ id, title, sourcePath, hash, chunks });
+}
+
+const statements = [
+  "PRAGMA foreign_keys = ON;",
+  `DELETE FROM document_chunks WHERE document_id IN (SELECT id FROM documents WHERE source_path LIKE 'data/%' AND id NOT IN (${docs.map((doc) => sql(doc.id)).join(", ")}));`,
+  `DELETE FROM documents WHERE source_path LIKE 'data/%' AND id NOT IN (${docs.map((doc) => sql(doc.id)).join(", ")});`
+];
+
+for (const doc of docs) {
   statements.push(
-    `INSERT INTO documents (id, title, source_path, content_hash, status) VALUES (${sql(id)}, ${sql(title)}, ${sql(sourcePath)}, ${sql(hash)}, 'active');`
+    `DELETE FROM document_chunks WHERE document_id = ${sql(doc.id)} AND COALESCE((SELECT content_hash FROM documents WHERE id = ${sql(doc.id)}), '') <> ${sql(doc.hash)};`,
+    `INSERT INTO documents (id, title, source_path, content_hash, status) VALUES (${sql(doc.id)}, ${sql(doc.title)}, ${sql(doc.sourcePath)}, ${sql(doc.hash)}, 'active') ON CONFLICT(id) DO UPDATE SET title = excluded.title, source_path = excluded.source_path, content_hash = excluded.content_hash, status = 'active', updated_at = CASE WHEN documents.content_hash <> excluded.content_hash THEN strftime('%Y-%m-%dT%H:%M:%fZ', 'now') ELSE documents.updated_at END;`
   );
 
-  chunks.forEach((chunk, index) => {
+  doc.chunks.forEach((chunk, index) => {
     statements.push(
       [
-        "INSERT INTO document_chunks (id, document_id, chunk_index, heading, content, token_estimate, status) VALUES (",
+        "INSERT OR IGNORE INTO document_chunks (id, document_id, chunk_index, heading, content, token_estimate, status) VALUES (",
         [
-          sql(`${id}_chunk_${String(index + 1).padStart(3, "0")}`),
-          sql(id),
+          sql(`${doc.id}_chunk_${String(index + 1).padStart(3, "0")}`),
+          sql(doc.id),
           String(index),
           sql(chunk.heading),
           sql(chunk.content),
@@ -100,8 +103,27 @@ if (result.status !== 0) {
   process.exit(result.status ?? 1);
 }
 
-console.log(`Imported ${files.length} official data files into D1 (${mode}).`);
+console.log(`Synced ${files.length} official data files into D1 (${mode}).`);
 console.log(`SQL written to ${outFile}`);
+
+async function listDataFiles(dir) {
+  const entries = await readdir(dir, { withFileTypes: true });
+  const nested = await Promise.all(
+    entries.map(async (entry) => {
+      const path = join(dir, entry.name);
+
+      if (entry.isDirectory()) {
+        return listDataFiles(path);
+      }
+
+      return entry.isFile() && supportedExtensions.has(extname(path).toLowerCase())
+        ? [path]
+        : [];
+    })
+  );
+
+  return nested.flat();
+}
 
 function chunkFile(sourcePath, content) {
   if (sourcePath.endsWith(".csv")) {

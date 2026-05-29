@@ -2,6 +2,31 @@
 
 ## 1. Overview
 
+### Current Implementation Snapshot
+
+As of 2026-05-28, the working MVP is deployed on Cloudflare Workers with Worker Static Assets:
+
+```text
+https://director-avatar.steam-analyzer.workers.dev
+```
+
+Current implemented pieces:
+
+- React/Vite frontend served by Cloudflare Worker assets.
+- Cloudflare Worker API.
+- Cloudflare D1 source of truth.
+- Imported `data/` documents stored as D1 documents and chunks.
+- Learning Mode chat with proposed rule creation.
+- Proposed rules can be edited, approved, or rejected.
+- Approved rules can be edited from Learning Mode.
+- Rules can be exported/imported as CSV; CSV import is full-list sync.
+- Output Mode uses approved direction only.
+- Gemini generation through Worker.
+- Gemini Embedding 2 at 768 dimensions for Pinecone vectors.
+- Pinecone REST reindex/query path with D1 keyword fallback.
+- Incremental Pinecone sync tracks indexed vectors in D1 and updates changed docs/rules only.
+- GitHub stores code; Cloudflare is primary hosting/deploy target.
+
 ### 1.1 Product Name
 
 **Director Avatar**
@@ -343,6 +368,16 @@ Example:
 | Repository | GitHub |
 | Deployment | Cloudflare CI/CD or Wrangler |
 
+Current deployment choice:
+
+```text
+Frontend hosting: Cloudflare Workers Static Assets
+Backend: Cloudflare Worker
+Repository: GitHub
+Primary deploy: Wrangler / GitHub Actions to Cloudflare
+GitHub Pages: manual fallback only
+```
+
 ---
 
 ## 7.2 High-Level Architecture
@@ -408,6 +443,8 @@ Responsible for:
 
 - Rules
 - Decisions
+- Official imported documents
+- Document chunks
 - Chat logs
 - Team proposals
 - Pending review items
@@ -419,9 +456,10 @@ Responsible for:
 Responsible for:
 
 - Semantic search over approved direction
-- Similar decision retrieval
-- Example Q&A retrieval
-- Retrieval of related rules for AI context
+- Semantic search over official document chunks
+- Retrieval of related approved rules for AI context
+
+Pinecone is not source of truth. Pinecone stores ids and vectors. Worker resolves Pinecone ids back through D1 before using context. D1 table `pinecone_index_state` tracks indexed vector ids and source content hashes for incremental sync.
 
 ### Gemini API
 
@@ -443,7 +481,7 @@ Responsible for:
 ```text
 1. Director sends message.
 2. Worker stores message in D1.
-3. Worker retrieves related existing rules from Pinecone.
+3. Worker retrieves related existing rules and document chunks from Pinecone when available, otherwise from D1 keyword search.
 4. Worker sends director message + related context to Gemini.
 5. Gemini returns proposed learned rule.
 6. Worker stores proposed rule in D1 with status = proposed.
@@ -451,8 +489,8 @@ Responsible for:
 8. Director approves, edits, or rejects.
 9. If approved:
    - D1 rule status changes to approved.
-   - Worker creates embedding.
-   - Worker upserts rule into Pinecone.
+   - Rule becomes official direction.
+   - Pinecone receives it on the next manual reindex.
 ```
 
 ---
@@ -463,8 +501,8 @@ Responsible for:
 1. Team member sends question.
 2. Worker stores question in D1.
 3. Worker creates embedding for the question.
-4. Worker queries Pinecone for related approved direction.
-5. Worker retrieves full rule data from D1 if needed.
+4. Worker queries Pinecone for related approved direction and official document chunks when configured.
+5. Worker retrieves full D1 records for matched Pinecone ids.
 6. Worker sends question + retrieved direction to Gemini.
 7. Gemini returns structured answer with confidence level.
 8. Worker validates and stores answer in D1.
@@ -509,6 +547,14 @@ CREATE TABLE rules (
   updated_at TEXT NOT NULL
 );
 ```
+
+### documents
+
+Stores official imported project documents.
+
+### document_chunks
+
+Stores searchable chunks derived from official imported documents.
 
 ### decisions
 
@@ -706,9 +752,33 @@ Generates a report from recent questions and proposals.
 
 ---
 
-## 10.6 POST /api/knowledge/reindex
+## 10.6 POST /api/pinecone/reindex
 
-Rebuilds the Pinecone index from approved D1 rules and decisions.
+Syncs the Pinecone index from active D1 document chunks and approved D1 rules.
+
+Default behavior is incremental:
+
+- changed documents are re-embedded
+- changed approved rules are re-embedded
+- removed documents/rules delete stale vector ids
+
+To rebuild from scratch, clear/recreate the Pinecone index and run `Sync Changed D1 Data`.
+
+---
+
+## 10.7 GET /api/rules/export
+
+Exports all D1 rules as CSV.
+
+---
+
+## 10.8 POST /api/rules/import
+
+Imports rules from CSV. The CSV is treated as the full rule list:
+
+- matching ids are updated
+- new ids are inserted
+- missing ids are deleted from D1
 
 ---
 
@@ -956,4 +1026,3 @@ Possible later features:
 - Auto-generated design FAQ
 - Meeting note ingestion
 - Director style tuning
-

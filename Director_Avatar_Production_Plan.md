@@ -2,19 +2,45 @@
 
 ## 1. Project Summary
 
+## Current Implementation Snapshot
+
+As of 2026-05-28, the MVP is running on Cloudflare Workers:
+
+```text
+https://director-avatar.steam-analyzer.workers.dev
+```
+
+Current implementation:
+
+- React/Vite frontend.
+- Cloudflare Worker API.
+- Worker Static Assets for frontend hosting.
+- Cloudflare D1 database with rules, conversations, messages, documents, document chunks, review items, reports, and related tables.
+- Uploaded `data/` docs imported into D1 as official database.
+- Gemini generation through Worker.
+- Gemini Embedding 2 at 768 dimensions for Pinecone vectors.
+- Pinecone REST reindex/query path.
+- Incremental Pinecone sync for changed docs/rules.
+- D1 keyword fallback when Pinecone is unavailable.
+- Learning Mode proposed rule flow.
+- Editable proposed rules and editable approved rules.
+- CSV export/import for rules with full-list sync.
+- Cloudflare Worker deployment workflow in GitHub Actions.
+- GitHub Pages workflow kept manual-only as fallback.
+
 This production plan describes how to build the MVP version of **Director Avatar**, an AI agent system that helps a game director teach, preserve, and distribute project direction to team members.
 
 Selected stack:
 
 | Area | Technology |
 |---|---|
-| Frontend | React / Vite, deployed on Cloudflare Pages or Worker Static Assets |
+| Frontend | React / Vite, deployed with Worker Static Assets |
 | Backend | Cloudflare Workers |
 | Structured Database | Cloudflare D1 |
 | Vector Database | Pinecone |
 | AI Model | Google Gemini API from Google AI Studio |
 | Repository | GitHub |
-| Deployment Tool | Wrangler / Cloudflare dashboard |
+| Deployment Tool | Wrangler / GitHub Actions to Cloudflare |
 
 ---
 
@@ -32,8 +58,8 @@ Phase 3: D1 database integration
 Phase 4: Gemini chat integration
 Phase 5: Learning Mode
 Phase 6: Pinecone retrieval
-Phase 7: Output Mode
-Phase 8: Approval workflow
+Phase 7: Output Mode hardening
+Phase 8: Review workflow
 Phase 9: Report generation
 Phase 10: Testing, security, and deployment polish
 ```
@@ -94,10 +120,10 @@ director-avatar/
 
 ### Deliverables
 
-- GitHub repository created.
-- Local dev server running.
-- Empty frontend deployed to Cloudflare.
-- Worker hello-world endpoint deployed.
+- GitHub repository created. Done.
+- Local dev server running. Done.
+- Frontend deployed through Cloudflare Worker assets. Done.
+- Worker deployed to Cloudflare. Done.
 
 ### Estimated Effort
 
@@ -228,6 +254,8 @@ Add structured storage for rules, conversations, messages, proposals, review ite
 Required MVP tables:
 
 ```text
+documents
+document_chunks
 rules
 conversations
 messages
@@ -377,7 +405,7 @@ Add semantic retrieval using Pinecone.
 ### Tasks
 
 - Create Pinecone account and index.
-- Decide embedding model.
+- Use Gemini Embedding 2 at 768 dimensions.
 - Store Pinecone API key and index host as Worker secrets:
 
 ```text
@@ -387,9 +415,9 @@ PINECONE_INDEX_HOST
 
 - Implement Pinecone REST API calls using `fetch()`.
 - Implement embedding generation.
-- Upsert approved rules into Pinecone.
+- Upsert active document chunks and approved rules into Pinecone.
 - Query Pinecone from `/api/chat`.
-- Add metadata filter so Output Mode uses only approved direction.
+- Resolve Pinecone ids back through D1 so D1 remains source of truth.
 
 ### Pinecone Metadata Design
 
@@ -407,16 +435,18 @@ PINECONE_INDEX_HOST
 
 ```text
 1. Receive user question.
-2. Generate embedding for question.
-3. Query Pinecone topK = 5-10.
-4. Load matching full records from D1 if needed.
+2. Generate Gemini Embedding 2 query vector.
+3. Query Pinecone topK.
+4. Load matching full records from D1.
 5. Add retrieved context to Gemini prompt.
+6. Fall back to D1 keyword search if Pinecone is unavailable.
 ```
 
 ### Deliverables
 
-- Approved rule is inserted into Pinecone after approval.
-- Output Mode retrieves related rules from Pinecone.
+- Incremental sync inserts only changed active document chunks and changed approved rules into Pinecone.
+- To rebuild from scratch, clear/recreate the Pinecone index and run `Sync Changed D1 Data`.
+- Output Mode retrieves related rules and chunks from Pinecone.
 - Frontend displays retrieved related direction.
 
 ### Estimated Effort
@@ -570,6 +600,7 @@ Make the MVP stable enough for real internal testing with non-sensitive or dummy
 - Add manual reindex endpoint.
 - Test deployment from clean environment.
 - Write setup documentation.
+- Add auth/password gate before real sensitive use.
 
 ### Test Cases
 
@@ -833,16 +864,16 @@ A mobile co-op turn-based RPG inspired by classic 2D Final Fantasy and job-based
 
 The MVP is complete when:
 
-- Frontend is deployed on Cloudflare.
+- Frontend is deployed on Cloudflare Worker assets.
 - Worker API is deployed.
-- D1 is connected and stores rules/messages.
+- D1 is connected and stores rules/messages/documents/chunks.
 - Gemini can answer in both Learning Mode and Output Mode.
-- Approved rules are indexed in Pinecone.
-- Output Mode retrieves relevant rules from Pinecone.
+- Approved rules and active document chunks can be indexed in Pinecone through manual reindex.
+- Output Mode retrieves relevant D1-backed context from Pinecone when configured.
 - Director can approve or reject proposed rules.
 - Review items are created for unclear questions.
 - A basic report can be generated.
-- API keys are stored only as Cloudflare secrets.
+- Production API keys are stored as Cloudflare Worker secrets.
 
 ---
 
@@ -866,4 +897,3 @@ Frontend → Worker → D1 → Pinecone → Gemini → Frontend
 ```
 
 After this vertical slice works, expand Learning Mode and the approval workflow.
-

@@ -79,7 +79,7 @@ Tasks:
 
 ### Phase 3: Pinecone Search Index
 
-Status: In progress.
+Status: Implemented, pending final live retrieval verification.
 
 Goal:
 
@@ -130,15 +130,15 @@ Tasks:
 
 ### Phase 6: Production Readiness
 
-Status: Not started.
+Status: In progress.
 
 Tasks:
 
 - Replace local browser API key workflow with Worker secrets only.
-- Configure real remote D1 database id in `wrangler.toml`.
+- Configure real remote D1 database id in `wrangler.toml`. Done.
 - Add auth.
 - Add team/project separation.
-- Add deploy workflow. Partially done for GitHub Pages frontend.
+- Add deploy workflow. Done for Cloudflare Worker primary deploy; GitHub Pages manual fallback exists.
 - Add backup/export path.
 - Add basic automated tests.
 
@@ -162,6 +162,18 @@ Done:
 - Step 14: Learning Mode can create multiple proposed rules from one bulleted `Proposed Learned Rule` response.
 - Step 15: Pinecone REST reindex and query-time retrieval path added, using Gemini Embedding 2 at 768 dimensions with D1 keyword fallback.
 - Step 16: GitHub Pages deployment workflow added for static frontend.
+- Step 17: Cloudflare Worker deployment workflow and deployment guide added.
+- Step 18: Worker now accepts either `DB` or `director_avatar` D1 binding name.
+- Step 19: Remote Cloudflare Worker + D1 deployment completed and live app is available.
+- Step 20: Chat now includes bounded recent conversation context, with Refresh and Enter/Ctrl+Enter composer behavior.
+- Step 21: Added `deploy-cloudflare.bat` for one-command Cloudflare deployment.
+- Step 22: Added incremental D1 document sync and incremental Pinecone vector sync.
+
+Live app:
+
+```text
+https://director-avatar.steam-analyzer.workers.dev
+```
 
 Current mock API routes:
 
@@ -190,13 +202,15 @@ Current D1 tables:
 - `team_proposals`
 - `review_items`
 - `reports`
+- `pinecone_index_state`
 
 Next:
 
 1. Browser-test proposed/approved rule edit -> refresh persistence flow.
-2. Test Pinecone reindex/retrieval with real Gemini + Pinecone keys.
-3. Deploy Worker/API separately, then set GitHub repo variable `VITE_API_BASE_URL` to that Worker URL for Pages.
+2. Browser-test conversation context, Refresh, Enter send, and Ctrl+Enter newline.
+3. Test Pinecone reindex/retrieval with real Gemini + Pinecone keys.
 4. Harden Output Mode confidence/review-item behavior.
+5. Add auth or password gate before using sensitive production data.
 
 ## How To Resume
 
@@ -227,18 +241,27 @@ For local manual testing:
 .\run-dev.bat
 ```
 
+For Cloudflare deployment:
+
+```powershell
+.\deploy-cloudflare.bat
+```
+
 ## Known Gaps
 
-- D1 database id in `wrangler.toml` is still placeholder for remote deploy.
-- GitHub Pages deploys frontend only; Worker/D1 still need Cloudflare deployment.
+- Remote D1 exists and current binding in `wrangler.toml` is `director_avatar`; Worker also supports legacy `DB`.
+- GitHub Pages deploys frontend only; Cloudflare Worker is now the primary deploy path.
 - GitHub Pages API calls need repo variable `VITE_API_BASE_URL` set to deployed Worker origin.
-- Pinecone is wired with Gemini Embedding 2 at 768 dimensions, but not live-tested after this model fix.
-- Chat answers use fallback until `GEMINI_API_KEY` is configured.
+- Pinecone is wired with Gemini Embedding 2 at 768 dimensions; final live retrieval quality still needs user verification.
+- Chat answers use fallback only if Worker secret or browser-local Gemini key is missing.
 - Output Mode uses Pinecone retrieval when Gemini/Pinecone keys exist; otherwise it falls back to D1 keyword-ranked retrieval.
 - Frontend still uses local starter messages before live chat responses.
-- Report screen and rule edit action are not wired yet.
+- Report screen navigation is not wired yet.
 - Browser-local API keys are convenient for local testing, not production secret storage.
 - Evidence uses Pinecone-matched D1 chunks when Pinecone retrieval succeeds; otherwise it uses keyword-ranked D1 chunks.
+- D1 document import is now incremental by content hash and recursive under `data/`.
+- Pinecone sync tracks indexed vectors in D1 and only updates changed docs/rules.
 - Learning Mode creates multiple proposed rules only when Gemini uses bullet/numbered lines.
 - Proposed/approved rule edit flow has build/type checks, but not browser smoke verification yet.
+- Conversation context sends only the last 8 prior messages and caps each message to avoid prompt overload.
 - CSV import treats the file as the full rule list: rows missing from the CSV are deleted from D1.

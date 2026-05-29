@@ -244,6 +244,24 @@ p {
   border-bottom: 0;
 }
 
+.chat-header-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.chat-header-actions button {
+  min-height: 34px;
+  border-radius: 6px;
+  background: #e8edf3;
+  color: #263447;
+  padding: 0 12px;
+  font-size: 0.82rem;
+  font-weight: 800;
+}
+
 .message-list {
   display: grid;
   align-content: start;
@@ -640,6 +658,11 @@ p {
   padding: 0 12px;
   font-size: 0.84rem;
   font-weight: 800;
+}
+
+.api-secondary-action.muted {
+  background: #e8edf3;
+  color: #263447;
 }
 
 .api-form {
