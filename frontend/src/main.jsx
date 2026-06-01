@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import "./styles.css";
 
 const modes = ["Learning", "Output"];
+const languages = ["en", "ja"];
 const apiSettingsKey = "director-avatar-api-settings-v1";
 const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/$/, "");
 const defaultApiSettings = {
@@ -12,38 +13,268 @@ const defaultApiSettings = {
   pineconeIndexHost: ""
 };
 
-const starterMessages = {
-  Learning: [
-    {
-      role: "Director",
-      text: "Combat should be tactical, but not too reaction-heavy."
-    },
-        {
-          role: "Director Avatar",
-          text:
-            "Learning Mode now saves conversations and proposed rules into D1.",
-          summary: "Learning Mode saves proposed rules into D1.",
-          details:
-            "Director messages create conversation records, assistant records, and proposed rules that can later be approved or rejected.",
-          evidence: []
-    }
-  ],
-  Output: [
-    {
-      role: "Team Member",
-      text: "Can we add optional parry timing for advanced players?"
-    },
-        {
-          role: "Director Avatar",
-          text:
-            "Output Mode now reads approved direction from D1 before answering.",
-          summary: "Output Mode reads approved D1 direction before answering.",
-          details:
-            "The Worker loads approved rules and official document chunks, then passes them into the answer prompt.",
-          evidence: []
-    }
-  ]
+const copy = {
+  en: {
+    activeLanguage: "English",
+    api: "API",
+    apiCacheNote:
+      "Keys save in this browser local cache. Worker receives them for chat and test requests only.",
+    apiKey: "API key",
+    apiOptions: "API Options",
+    approvalQueue: "Approval Queue",
+    approve: "Approve",
+    approvedRules: "approved rules",
+    approvedRulesHeading: "Approved rules",
+    askDirection: "Ask direction",
+    cancel: "Cancel",
+    category: "Category",
+    chat: "Chat",
+    chatRequestFailed: "Chat request failed",
+    close: "Close",
+    connectedStatus:
+      "Connected to D1 official data ({documents} docs) and {provider}.",
+    connectionTestFailed: "Connection test failed",
+    consoleTitle: "Direction management console",
+    directionContext: "Direction context",
+    directionDashboard: "Direction Dashboard",
+    documents: "Documents",
+    edit: "Edit",
+    discardProposal: "Discard proposal",
+    english: "English",
+    evidence: "Evidence",
+    exportCsv: "Export CSV",
+    exportFailed: "Export failed: {status}",
+    exportingRules: "Exporting rules...",
+    failedLoadApiData: "Failed to load API data",
+    failedRuleAction: "Failed to {action} rule",
+    failedSaveRuleEdit: "Failed to save rule edit",
+    generationModel: "Generation model",
+    hideDetail: "Hide detail",
+    importCsv: "Import CSV",
+    importFailed: "Import failed: {status}",
+    importingFile: "Importing {file}...",
+    indexHost: "Index host",
+    japanese: "Japanese",
+    language: "Language",
+    learning: "Learning",
+    learningMode: "Learning Mode",
+    loadingD1: "Loading D1 data...",
+    message: "Message",
+    messagesShown: "Messages shown",
+    mode: "Mode",
+    model: "Model",
+    needsDirector: "Needs director",
+    noApprovedRules: "No approved rules loaded.",
+    noOpenReviewItems: "No open review items.",
+    noProposedRules: "No proposed rules waiting.",
+    output: "Output",
+    outputMode: "Output Mode",
+    pendingReview: "Pending Review",
+    pineconeReindexFailed: "Pinecone reindex failed. {message}",
+    pineconeSyncBatch: "Changed-data sync batch {pass}...",
+    pineconeSyncComplete:
+      "Pinecone {mode} sync complete: {upserted} upserted, {deleted} deleted ({chunks} chunks, {rules} rules).",
+    productName: "Director Avatar",
+    proposal: "Proposal",
+    proposalSubmitted: "Proposal sent to director review.",
+    proposedRules: "proposed rules",
+    providerFailed: "{provider} failed. {message}",
+    providerKeys: "Provider keys",
+    providerOk: "{provider} ok. {preview}",
+    refresh: "Refresh",
+    remove: "Remove",
+    reject: "Reject",
+    reports: "Reports",
+    retrievedDirection: "Retrieved Direction",
+    reviewItems: "review items",
+    rule: "Rule",
+    ruleApproval: "Rule Approval",
+    ruleExportFailed: "Rule export failed",
+    ruleImportFailed: "Rule import failed",
+    rulesExported: "Rules exported.",
+    rulesLoaded: "Rules loaded",
+    savedRuleRows: "Saved {imported} rule rows. Deleted {deleted}.",
+    save: "Save",
+    send: "Send",
+    sending: "Sending",
+    showDetail: "Show detail",
+    submitProposal: "Submit proposal",
+    proposalConfirmQuestion: "Turn this idea into a proposal for director review?",
+    proposalSubmitFailed: "Proposal submit failed",
+    syncChangedD1Data: "Sync Changed D1 Data",
+    syncingChangedD1: "Syncing changed D1 data...",
+    teachDirection: "Teach direction",
+    test: "Test",
+    testingProvider: "Testing {provider}...",
+    title: "Title",
+    uncategorized: "uncategorized",
+    vectorIndex: "Vector index",
+    workspace: "Director Avatar workspace"
+  },
+  ja: {
+    activeLanguage: "日本語",
+    api: "API",
+    apiCacheNote:
+      "キーはこのブラウザーのローカルキャッシュに保存されます。Worker はチャットと接続テストのときだけ受け取ります。",
+    apiKey: "API キー",
+    apiOptions: "API 設定",
+    approvalQueue: "承認待ち",
+    approve: "承認",
+    approvedRules: "承認済みルール",
+    approvedRulesHeading: "承認済みルール",
+    askDirection: "ディレクションを聞く",
+    cancel: "キャンセル",
+    category: "カテゴリ",
+    chat: "チャット",
+    chatRequestFailed: "チャット要求に失敗しました",
+    close: "閉じる",
+    connectedStatus:
+      "D1 公式データ（{documents} 件のドキュメント）と {provider} に接続中。",
+    connectionTestFailed: "接続テストに失敗しました",
+    consoleTitle: "ディレクション管理コンソール",
+    directionContext: "ディレクションコンテキスト",
+    directionDashboard: "ディレクションダッシュボード",
+    documents: "ドキュメント",
+    edit: "編集",
+    discardProposal: "提案を破棄",
+    english: "英語",
+    evidence: "根拠",
+    exportCsv: "CSV 書き出し",
+    exportFailed: "書き出し失敗: {status}",
+    exportingRules: "ルールを書き出し中...",
+    failedLoadApiData: "API データの読み込みに失敗しました",
+    failedRuleAction: "ルールの {action} に失敗しました",
+    failedSaveRuleEdit: "ルール編集の保存に失敗しました",
+    generationModel: "生成モデル",
+    hideDetail: "詳細を隠す",
+    importCsv: "CSV 取り込み",
+    importFailed: "取り込み失敗: {status}",
+    importingFile: "{file} を取り込み中...",
+    indexHost: "インデックスホスト",
+    japanese: "日本語",
+    language: "言語",
+    learning: "学習",
+    learningMode: "学習モード",
+    loadingD1: "D1 データを読み込み中...",
+    message: "メッセージ",
+    messagesShown: "表示メッセージ数",
+    mode: "モード",
+    model: "モデル",
+    needsDirector: "ディレクター確認",
+    noApprovedRules: "承認済みルールはありません。",
+    noOpenReviewItems: "未対応のレビュー項目はありません。",
+    noProposedRules: "承認待ちルールはありません。",
+    output: "出力",
+    outputMode: "出力モード",
+    pendingReview: "要確認",
+    pineconeReindexFailed: "Pinecone 再インデックス失敗。{message}",
+    pineconeSyncBatch: "変更データ同期バッチ {pass}...",
+    pineconeSyncComplete:
+      "Pinecone {mode} 同期完了: {upserted} 件追加、{deleted} 件削除（{chunks} チャンク、{rules} ルール）。",
+    productName: "Director Avatar",
+    proposal: "提案",
+    proposalSubmitted: "提案をディレクターレビューへ送りました。",
+    proposedRules: "提案ルール",
+    providerFailed: "{provider} 失敗。{message}",
+    providerKeys: "プロバイダーキー",
+    providerOk: "{provider} OK。{preview}",
+    refresh: "更新",
+    reject: "却下",
+    reports: "レポート",
+    retrievedDirection: "取得したディレクション",
+    reviewItems: "レビュー項目",
+    rule: "ルール",
+    ruleApproval: "ルール承認",
+    ruleExportFailed: "ルール書き出しに失敗しました",
+    ruleImportFailed: "ルール取り込みに失敗しました",
+    rulesExported: "ルールを書き出しました。",
+    rulesLoaded: "読み込み済みルール",
+    savedRuleRows: "{imported} 件のルール行を保存。{deleted} 件削除。",
+    save: "保存",
+    send: "送信",
+    sending: "送信中",
+    showDetail: "詳細を表示",
+    submitProposal: "提案として送る",
+    proposalConfirmQuestion: "このアイデアをディレクターレビュー用の提案にしますか？",
+    proposalSubmitFailed: "提案の送信に失敗しました",
+    syncChangedD1Data: "変更済み D1 データを同期",
+    syncingChangedD1: "変更済み D1 データを同期中...",
+    teachDirection: "ディレクションを教える",
+    test: "テスト",
+    testingProvider: "{provider} をテスト中...",
+    title: "タイトル",
+    uncategorized: "未分類",
+    vectorIndex: "ベクトルインデックス",
+    workspace: "Director Avatar ワークスペース"
+  }
 };
+
+const placeholders = {
+  en: {
+    learning: "Explain new direction for the agent to learn...",
+    output: "Ask whether a feature fits approved direction..."
+  },
+  ja: {
+    learning: "AI に学習させる新しいディレクションを説明...",
+    output: "機能が承認済みディレクションに合うか質問..."
+  }
+};
+
+const confidenceCopy = {
+  en: {
+    "Confirmed Direction": "Confirmed Direction",
+    "Strong Inference": "Strong Inference",
+    Proposal: "Proposal",
+    "Needs Director Confirmation": "Needs Director Confirmation"
+  },
+  ja: {
+    "Confirmed Direction": "確認済みディレクション",
+    "Strong Inference": "強い推論",
+    Proposal: "提案",
+    "Needs Director Confirmation": "ディレクター確認が必要"
+  }
+};
+
+const roleCopy = {
+  en: {
+    assistant: "Director Avatar",
+    director: "Director",
+    teamMember: "Team Member"
+  },
+  ja: {
+    assistant: "Director Avatar",
+    director: "ディレクター",
+    teamMember: "チームメンバー"
+  }
+};
+
+const starterMessages = {
+  Learning: [],
+  Output: []
+};
+
+function formatCopy(template, values = {}) {
+  return Object.entries(values).reduce(
+    (text, [key, value]) => text.replaceAll(`{${key}}`, String(value)),
+    template
+  );
+}
+
+function localizedValue(value, language) {
+  if (value && typeof value === "object" && !Array.isArray(value)) {
+    return value[language] ?? value.en ?? "";
+  }
+
+  return value ?? "";
+}
+
+function proposalKey(candidate) {
+  if (!candidate) {
+    return "";
+  }
+
+  return `${candidate.title ?? ""}::${candidate.content ?? ""}`;
+}
 
 function apiUrl(path) {
   return path.startsWith("http") ? path : `${apiBaseUrl}${path}`;
@@ -85,7 +316,8 @@ function toApiOptions(settings) {
 }
 
 function App() {
-  const [mode, setMode] = useState("Learning");
+  const [mode, setMode] = useState("Output");
+  const [language, setLanguage] = useState("en");
   const [draft, setDraft] = useState("");
   const [rules, setRules] = useState([]);
   const [documents, setDocuments] = useState([]);
@@ -104,11 +336,22 @@ function App() {
   const [rulesCsvStatus, setRulesCsvStatus] = useState("");
   const [rulesFileKey, setRulesFileKey] = useState(0);
   const [editingRuleId, setEditingRuleId] = useState(null);
+  const [directionTab, setDirectionTab] = useState("rules");
+  const [proposalStatuses, setProposalStatuses] = useState({});
   const [ruleDraft, setRuleDraft] = useState({
     title: "",
     content: "",
     category: ""
   });
+  const t = useCallback(
+    (key, values = {}) => formatCopy(copy[language][key] ?? copy.en[key] ?? key, values),
+    [language]
+  );
+  const modeText = useCallback(
+    (item) => (item === "Learning" ? t("learning") : t("output")),
+    [t]
+  );
+  const modeName = mode === "Learning" ? t("learningMode") : t("outputMode");
 
   const refreshData = useCallback(async () => {
     setError("");
@@ -120,7 +363,7 @@ function App() {
     setRules(rulesPayload.rules ?? []);
     setDocuments(documentsPayload.documents ?? []);
     setReviewItems(reviewPayload.reviewItems ?? []);
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     let isActive = true;
@@ -128,7 +371,7 @@ function App() {
     refreshData()
       .catch((err) => {
         if (isActive) {
-          setError(err instanceof Error ? err.message : "Failed to load API data");
+          setError(err instanceof Error ? err.message : t("failedLoadApiData"));
         }
       })
       .finally(() => {
@@ -147,11 +390,22 @@ function App() {
     [rules]
   );
   const proposedRules = useMemo(
-    () => rules.filter((rule) => rule.status === "proposed"),
+    () =>
+      rules.filter(
+        (rule) => rule.status === "proposed" && rule.createdBy !== "seed"
+      ),
     [rules]
   );
   const currentMessages = messages[mode];
-  const activeProposedRule = proposedRules[0] ?? null;
+  const activeProposedRule =
+    mode === "Learning"
+      ? proposedRules[0] ?? null
+      : proposedRules.find(
+          (rule) =>
+            rule.createdBy === "team_member" &&
+            (!conversationIds.Output ||
+              rule.sourceConversationId === conversationIds.Output)
+        ) ?? null;
   const isEditingActiveRule = editingRuleId === activeProposedRule?.id;
 
   useEffect(() => {
@@ -182,7 +436,7 @@ function App() {
       [mode]: [
         ...current[mode],
         {
-          role: mode === "Learning" ? "Director" : "Team Member",
+          roleKey: mode === "Learning" ? "director" : "teamMember",
           text: message
         }
       ]
@@ -211,17 +465,19 @@ function App() {
         [mode]: [
           ...current[mode],
           {
-            role: "Director Avatar",
+            roleKey: "assistant",
             text: payload.answer,
             summary: payload.summary,
             details: payload.details,
-            evidence: payload.evidence ?? []
+            evidence: payload.evidence ?? [],
+            proposalCandidate: payload.proposalCandidate,
+            conversationId: payload.conversationId
           }
         ]
       }));
       await refreshData();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Chat request failed");
+      setError(err instanceof Error ? err.message : t("chatRequestFailed"));
     } finally {
       setIsSending(false);
     }
@@ -260,12 +516,60 @@ function App() {
     try {
       await apiRequest(`/api/rules/${ruleId}/${action}`, {
         method: "POST",
-        body: JSON.stringify({ approvedBy: "director" })
+        body:
+          action === "approve"
+            ? JSON.stringify({ approvedBy: "director" })
+            : undefined
       });
       await refreshData();
     } catch (err) {
-      setError(err instanceof Error ? err.message : `Failed to ${action} rule`);
+      setError(
+        err instanceof Error
+          ? err.message
+          : t("failedRuleAction", { action: t(action) })
+      );
     }
+  }
+
+  async function handleSubmitProposal(candidate, conversationId) {
+    if (!candidate || !conversationId) {
+      return;
+    }
+
+    const key = proposalKey(candidate);
+    setError("");
+    setProposalStatuses((current) => ({ ...current, [key]: "submitting" }));
+
+    try {
+      const payload = await apiRequest("/api/proposals", {
+        method: "POST",
+        body: JSON.stringify({
+          title: candidate.title,
+          content: candidate.content,
+          conversationId
+        })
+      });
+
+      if (payload.rules) {
+        setRules(payload.rules);
+      }
+      if (payload.reviewItems) {
+        setReviewItems(payload.reviewItems);
+      }
+      setProposalStatuses((current) => ({ ...current, [key]: "submitted" }));
+    } catch (err) {
+      setProposalStatuses((current) => {
+        const next = { ...current };
+        delete next[key];
+        return next;
+      });
+      setError(err instanceof Error ? err.message : t("proposalSubmitFailed"));
+    }
+  }
+
+  function handleDiscardProposal(candidate) {
+    const key = proposalKey(candidate);
+    setProposalStatuses((current) => ({ ...current, [key]: "discarded" }));
   }
 
   function startRuleEdit(rule) {
@@ -308,7 +612,7 @@ function App() {
       cancelRuleEdit();
       await refreshData();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to save rule edit");
+      setError(err instanceof Error ? err.message : t("failedSaveRuleEdit"));
     }
   }
 
@@ -319,7 +623,7 @@ function App() {
         onSubmit={(event) => handleSaveRuleEdit(event, rule)}
       >
         <label>
-          Title
+          {t("title")}
           <input
             onChange={(event) =>
               setRuleDraft((current) => ({
@@ -332,7 +636,7 @@ function App() {
           />
         </label>
         <label>
-          Category
+          {t("category")}
           <input
             onChange={(event) =>
               setRuleDraft((current) => ({
@@ -344,7 +648,7 @@ function App() {
           />
         </label>
         <label>
-          Rule
+          {t("rule")}
           <textarea
             onChange={(event) =>
               setRuleDraft((current) => ({
@@ -358,9 +662,9 @@ function App() {
           />
         </label>
         <div className="approval-actions">
-          <button type="submit">Save</button>
+          <button type="submit">{t("save")}</button>
           <button className="secondary" onClick={cancelRuleEdit} type="button">
-            Cancel
+            {t("cancel")}
           </button>
         </div>
       </form>
@@ -369,13 +673,13 @@ function App() {
 
   async function handleExportRules() {
     setError("");
-    setRulesCsvStatus("Exporting rules...");
+    setRulesCsvStatus(t("exportingRules"));
 
     try {
       const response = await fetch(apiUrl("/api/rules/export"));
 
       if (!response.ok) {
-        throw new Error(`Export failed: ${response.status}`);
+        throw new Error(t("exportFailed", { status: response.status }));
       }
 
       const blob = await response.blob();
@@ -387,10 +691,10 @@ function App() {
       link.click();
       link.remove();
       URL.revokeObjectURL(url);
-      setRulesCsvStatus("Rules exported.");
+      setRulesCsvStatus(t("rulesExported"));
     } catch (err) {
       setRulesCsvStatus("");
-      setError(err instanceof Error ? err.message : "Rule export failed");
+      setError(err instanceof Error ? err.message : t("ruleExportFailed"));
     }
   }
 
@@ -402,7 +706,7 @@ function App() {
     }
 
     setError("");
-    setRulesCsvStatus(`Importing ${file.name}...`);
+    setRulesCsvStatus(t("importingFile", { file: file.name }));
 
     try {
       const response = await fetch(apiUrl("/api/rules/import"), {
@@ -415,20 +719,23 @@ function App() {
       const payload = await response.json();
 
       if (!response.ok || payload.ok === false) {
-        throw new Error(payload.error || `Import failed: ${response.status}`);
+        throw new Error(payload.error || t("importFailed", { status: response.status }));
       }
 
       if (payload.rules) {
         setRules(payload.rules);
       }
       setRulesCsvStatus(
-        `Saved ${payload.imported} rule rows. Deleted ${payload.deleted ?? 0}.`
+        t("savedRuleRows", {
+          imported: payload.imported,
+          deleted: payload.deleted ?? 0
+        })
       );
       setRulesFileKey((current) => current + 1);
       await refreshData();
     } catch (err) {
       setRulesCsvStatus("");
-      setError(err instanceof Error ? err.message : "Rule import failed");
+      setError(err instanceof Error ? err.message : t("ruleImportFailed"));
     }
   }
 
@@ -442,7 +749,7 @@ function App() {
 
   async function handleApiProbe(provider) {
     setIsTestingApi(true);
-    setApiTestStatus(`Testing ${provider}...`);
+    setApiTestStatus(t("testingProvider", { provider }));
 
     try {
       const payload = await apiRequest("/api/test-connection", {
@@ -453,13 +760,17 @@ function App() {
         })
       });
       setApiTestStatus(
-        `${provider} ok. ${payload.responsePreview ? payload.responsePreview : ""}`
+        t("providerOk", {
+          provider,
+          preview: payload.responsePreview ? payload.responsePreview : ""
+        })
       );
     } catch (err) {
       setApiTestStatus(
-        `${provider} failed. ${
-          err instanceof Error ? err.message : "Connection test failed"
-        }`
+        t("providerFailed", {
+          provider,
+          message: err instanceof Error ? err.message : t("connectionTestFailed")
+        })
       );
     } finally {
       setIsTestingApi(false);
@@ -468,7 +779,7 @@ function App() {
 
   async function handlePineconeReindex() {
     setIsTestingApi(true);
-    setApiTestStatus("Syncing changed D1 data...");
+    setApiTestStatus(t("syncingChangedD1"));
 
     try {
       let totalUpserted = 0;
@@ -482,7 +793,7 @@ function App() {
       while (hasMore && pass < 60) {
         pass += 1;
         setApiTestStatus(
-          `Changed-data sync batch ${pass}...`
+          t("pineconeSyncBatch", { pass })
         );
 
         const payload = await apiRequest("/api/pinecone/reindex", {
@@ -502,13 +813,19 @@ function App() {
       }
 
       setApiTestStatus(
-        `Pinecone ${lastMode} sync complete: ${totalUpserted} upserted, ${totalDeleted} deleted (${totalChunks} chunks, ${totalRules} rules).`
+        t("pineconeSyncComplete", {
+          mode: lastMode,
+          upserted: totalUpserted,
+          deleted: totalDeleted,
+          chunks: totalChunks,
+          rules: totalRules
+        })
       );
     } catch (err) {
       setApiTestStatus(
-        `Pinecone reindex failed. ${
-          err instanceof Error ? err.message : "Reindex failed"
-        }`
+        t("pineconeReindexFailed", {
+          message: err instanceof Error ? err.message : "Reindex failed"
+        })
       );
     } finally {
       setIsTestingApi(false);
@@ -516,25 +833,38 @@ function App() {
   }
 
   return (
-    <main className="app-shell">
+    <main className={`app-shell mode-${mode.toLowerCase()}`} lang={language}>
       <header className="topbar">
         <div>
-          <p className="product-name">Director Avatar</p>
-          <h1>Direction management console</h1>
+          <p className="product-name">{t("productName")}</p>
+          <h1>{t("consoleTitle")}</h1>
         </div>
-        <div className="status-strip" aria-label="Project status">
-          <span>{approvedRules.length} approved rules</span>
-          <span>{proposedRules.length} proposed rules</span>
-          <span>{reviewItems.length} review items</span>
+        <div className="topbar-actions">
+          <div className="language-tabs" aria-label={t("language")}>
+            {languages.map((item) => (
+              <button
+                className={item === language ? "active" : ""}
+                key={item}
+                onClick={() => setLanguage(item)}
+                type="button"
+              >
+                {item === "ja" ? t("japanese") : t("english")}
+              </button>
+            ))}
+          </div>
+          <div className="status-strip" aria-label="Project status">
+            <span>{approvedRules.length} {t("approvedRules")}</span>
+            <span>{proposedRules.length} {t("proposedRules")}</span>
+          </div>
         </div>
       </header>
 
       {error ? <div className="error-banner">{error}</div> : null}
 
-      <section className="workspace" aria-label="Director Avatar workspace">
+      <section className="workspace" aria-label={t("workspace")}>
         <aside className="sidebar" aria-label="Navigation and mode">
           <div className="mode-card">
-            <p className="section-label">Mode</p>
+            <p className="section-label">{t("mode")}</p>
             <div className="segmented-control">
               {modes.map((item) => (
                 <button
@@ -543,43 +873,43 @@ function App() {
                   onClick={() => setMode(item)}
                   type="button"
                 >
-                  {item}
+                  {modeText(item)}
                 </button>
               ))}
             </div>
           </div>
 
           <nav className="nav-list" aria-label="Main sections">
-            <button className="selected" type="button">Chat</button>
-            <button type="button">Direction Dashboard</button>
-            <button type="button">Rule Approval</button>
-            <button type="button">Pending Review</button>
-            <button type="button">Reports</button>
+            <button className="selected" type="button">{t("chat")}</button>
+            <button type="button">{t("directionDashboard")}</button>
+            <button type="button">{t("ruleApproval")}</button>
+            <button type="button">{t("reports")}</button>
           </nav>
 
           <div className="metric-list" aria-label="Dashboard counts">
-            <Metric label="Rules loaded" value={rules.length} />
-            <Metric label="Documents" value={documents.length} />
+            <Metric label={t("rulesLoaded")} value={rules.length} />
+            <Metric label={t("documents")} value={documents.length} />
             <Metric
-              label="Messages shown"
+              label={t("messagesShown")}
               value={messages.Learning.length + messages.Output.length}
             />
-            <Metric label="Needs director" value={reviewItems.length} />
           </div>
         </aside>
 
-        <section className="chat-panel" aria-label={`${mode} chat`}>
+        <section className="chat-panel" aria-label={`${modeName} ${t("chat")}`}>
           <div className="panel-header">
             <div>
-              <p className="section-label">{mode} Mode</p>
-              <h2>{mode === "Learning" ? "Teach direction" : "Ask direction"}</h2>
+              <p className="section-label">{modeName}</p>
+              <h2>{mode === "Learning" ? t("teachDirection") : t("askDirection")}</h2>
             </div>
             <div className="chat-header-actions">
               <button onClick={handleRestartConversation} type="button">
-                Refresh
+                {t("refresh")}
               </button>
               <span className="confidence-badge">
-                {mode === "Learning" ? "Proposal" : lastConfidence}
+                {mode === "Learning"
+                  ? t("proposal")
+                  : confidenceCopy[language][lastConfidence] ?? lastConfidence}
               </span>
             </div>
           </div>
@@ -587,21 +917,32 @@ function App() {
           <div className="message-list" aria-live="polite">
             {currentMessages.map((message, index) => (
               <article
-                className={`message ${message.role === "Director Avatar" ? "agent" : "user"}`}
-                key={`${message.role}-${index}-${message.text.slice(0, 24)}`}
+                className={`message ${message.roleKey === "assistant" ? "agent" : "user"}`}
+                key={`${message.roleKey}-${index}-${String(localizedValue(message.text, language)).slice(0, 24)}`}
               >
-                <p className="message-role">{message.role}</p>
-                {message.role === "Director Avatar" ? (
-                  <AssistantAnswer message={message} />
+                <p className="message-role">
+                  {roleCopy[language][message.roleKey] ?? message.roleKey}
+                </p>
+                {message.roleKey === "assistant" ? (
+                  <AssistantAnswer
+                    language={language}
+                    message={message}
+                    onDiscardProposal={handleDiscardProposal}
+                    onSubmitProposal={handleSubmitProposal}
+                    proposalStatus={
+                      proposalStatuses[proposalKey(message.proposalCandidate)]
+                    }
+                    t={t}
+                  />
                 ) : (
-                  <p>{message.text}</p>
+                  <p>{localizedValue(message.text, language)}</p>
                 )}
               </article>
             ))}
           </div>
 
           <form className="composer" onSubmit={handleSubmit}>
-            <label htmlFor="message">Message</label>
+            <label htmlFor="message">{t("message")}</label>
             <textarea
               disabled={isSending}
               id="message"
@@ -609,8 +950,8 @@ function App() {
               onChange={(event) => setDraft(event.target.value)}
               placeholder={
                 mode === "Learning"
-                  ? "Explain new direction for the agent to learn..."
-                  : "Ask whether a feature fits approved direction..."
+                  ? placeholders[language].learning
+                  : placeholders[language].output
               }
               rows={3}
               value={draft}
@@ -618,132 +959,158 @@ function App() {
             <div className="composer-actions">
               <span>
                 {isLoading
-                  ? "Loading D1 data..."
-                  : `Connected to D1 official data (${documents.length} docs) and ${aiProvider}.`}
+                  ? t("loadingD1")
+                  : t("connectedStatus", {
+                      documents: documents.length,
+                      provider: aiProvider
+                    })}
               </span>
               <button disabled={isSending || !draft.trim()} type="submit">
-                {isSending ? "Sending" : "Send"}
+                {isSending ? t("sending") : t("send")}
               </button>
             </div>
           </form>
         </section>
 
-        <aside className="context-panel" aria-label="Direction context">
-          <section>
+        <aside className="right-rail" aria-label={t("directionContext")}>
+          <div className="context-panel">
             <div className="panel-header compact">
               <div>
-                <p className="section-label">Retrieved Direction</p>
-                <h2>Approved rules</h2>
+                <p className="section-label">{t("retrievedDirection")}</p>
+                <h2>
+                  {directionTab === "rules"
+                    ? t("approvedRulesHeading")
+                    : t("approvalQueue")}
+                </h2>
               </div>
             </div>
-            <div className="rule-list">
-              {approvedRules.length ? (
-                approvedRules.map((rule) => (
-                  <article className="rule-card" key={rule.id}>
-                    {editingRuleId === rule.id ? (
-                      renderRuleEditForm(rule)
+
+            <div className="direction-tabs" aria-label={t("directionContext")}>
+              <button
+                className={directionTab === "rules" ? "active" : ""}
+                onClick={() => setDirectionTab("rules")}
+                type="button"
+              >
+                {t("approvedRulesHeading")}
+              </button>
+              <button
+                className={directionTab === "approval" ? "active" : ""}
+                onClick={() => setDirectionTab("approval")}
+                type="button"
+              >
+                {t("approvalQueue")}
+              </button>
+            </div>
+
+            {directionTab === "rules" ? (
+              <section className="direction-tab-panel">
+                <div className="rule-list">
+                  {approvedRules.length ? (
+                    approvedRules.map((rule) => (
+                      <article className="rule-card" key={rule.id}>
+                        {editingRuleId === rule.id ? (
+                          renderRuleEditForm(rule)
+                        ) : (
+                          <>
+                            <div className="rule-card-body">
+                              <span>{rule.category ?? t("uncategorized")}</span>
+                              <strong>{rule.title}</strong>
+                            </div>
+                            <p>{rule.content}</p>
+                            {mode === "Learning" ? (
+                              <div className="rule-card-actions">
+                                <button
+                                  className="secondary"
+                                  onClick={() => startRuleEdit(rule)}
+                                  type="button"
+                                >
+                                  {t("edit")}
+                                </button>
+                                <button
+                                  className="danger"
+                                  onClick={() => handleRuleAction(rule.id, "archive")}
+                                  type="button"
+                                >
+                                  {t("remove")}
+                                </button>
+                              </div>
+                            ) : null}
+                          </>
+                        )}
+                      </article>
+                    ))
+                  ) : (
+                    <p className="empty-copy">{t("noApprovedRules")}</p>
+                  )}
+                </div>
+              </section>
+            ) : (
+              <section className="approval-panel direction-tab-panel">
+                {activeProposedRule ? (
+                  <>
+                    {isEditingActiveRule ? (
+                      renderRuleEditForm(activeProposedRule)
                     ) : (
                       <>
-                        <div>
-                          <span>{rule.category ?? "uncategorized"}</span>
-                          <strong>{rule.title}</strong>
-                        </div>
-                        <p>{rule.content}</p>
-                        {mode === "Learning" ? (
-                          <div className="rule-card-actions">
+                        <h2>{activeProposedRule.title}</h2>
+                        <p>{activeProposedRule.content}</p>
+                        <div className="approval-actions">
+                          {mode === "Learning" ? (
                             <button
-                              className="secondary"
-                              onClick={() => startRuleEdit(rule)}
+                              onClick={() => handleRuleAction(activeProposedRule.id, "approve")}
                               type="button"
                             >
-                              Edit
+                              {t("approve")}
                             </button>
-                          </div>
-                        ) : null}
+                          ) : null}
+                          <button
+                            className="secondary"
+                            onClick={() => startRuleEdit(activeProposedRule)}
+                            type="button"
+                          >
+                            {t("edit")}
+                          </button>
+                          <button
+                            className="danger"
+                            onClick={() => handleRuleAction(activeProposedRule.id, "reject")}
+                            type="button"
+                          >
+                            {mode === "Learning" ? t("reject") : t("discardProposal")}
+                          </button>
+                        </div>
                       </>
                     )}
-                  </article>
-                ))
-              ) : (
-                <p className="empty-copy">No approved rules loaded.</p>
-              )}
-            </div>
-          </section>
-
-          <section className="approval-panel">
-            <p className="section-label">Approval Queue</p>
-            <div className="rule-csv-actions">
-              <button onClick={handleExportRules} type="button">
-                Export CSV
-              </button>
-              <label>
-                Import CSV
-                <input
-                  accept=".csv,text/csv"
-                  key={rulesFileKey}
-                  onChange={handleImportRules}
-                  type="file"
-                />
-              </label>
-            </div>
-            {rulesCsvStatus ? (
-              <p className="csv-status" role="status">
-                {rulesCsvStatus}
-              </p>
-            ) : null}
-            {activeProposedRule ? (
-              <>
-                {isEditingActiveRule ? (
-                  renderRuleEditForm(activeProposedRule)
-                ) : (
-                  <>
-                    <h2>{activeProposedRule.title}</h2>
-                    <p>{activeProposedRule.content}</p>
-                    <div className="approval-actions">
-                      <button
-                        onClick={() => handleRuleAction(activeProposedRule.id, "approve")}
-                        type="button"
-                      >
-                        Approve
-                      </button>
-                      <button
-                        className="secondary"
-                        onClick={() => startRuleEdit(activeProposedRule)}
-                        type="button"
-                      >
-                        Edit
-                      </button>
-                      <button
-                        className="danger"
-                        onClick={() => handleRuleAction(activeProposedRule.id, "reject")}
-                        type="button"
-                      >
-                        Reject
-                      </button>
-                    </div>
                   </>
+                ) : (
+                  <p className="empty-copy">{t("noProposedRules")}</p>
                 )}
-              </>
-            ) : (
-              <p className="empty-copy">No proposed rules waiting.</p>
+              </section>
             )}
-          </section>
+          </div>
 
-          <section>
-            <p className="section-label">Pending Review</p>
-            <div className="review-list">
-              {reviewItems.length ? (
-                reviewItems.map((item) => (
-                  <article className="review-item" key={item.id}>
-                    <strong>{item.title}</strong>
-                    <span>{item.priority} / {item.sourceType}</span>
-                  </article>
-                ))
-              ) : (
-                <p className="empty-copy">No open review items.</p>
-              )}
-            </div>
-          </section>
+          {mode === "Learning" ? (
+            <section className="rule-csv-panel" aria-label="Rule CSV actions">
+              <div className="rule-csv-actions">
+                <button onClick={handleExportRules} type="button">
+                  {t("exportCsv")}
+                </button>
+                <label>
+                  {t("importCsv")}
+                  <input
+                    accept=".csv,text/csv"
+                    key={rulesFileKey}
+                    onChange={handleImportRules}
+                    type="file"
+                  />
+                </label>
+              </div>
+              {rulesCsvStatus ? (
+                <p className="csv-status" role="status">
+                  {rulesCsvStatus}
+                </p>
+              ) : null}
+            </section>
+          ) : null}
         </aside>
       </section>
 
@@ -752,7 +1119,7 @@ function App() {
         onClick={() => setIsApiOptionsOpen(true)}
         type="button"
       >
-        API
+        {t("api")}
       </button>
 
       {isApiOptionsOpen ? (
@@ -762,8 +1129,9 @@ function App() {
           isTestingApi={isTestingApi}
           onChange={handleApiSettingChange}
           onClose={() => setIsApiOptionsOpen(false)}
-            onProbe={handleApiProbe}
-            onReindex={handlePineconeReindex}
+          onProbe={handleApiProbe}
+          onReindex={handlePineconeReindex}
+          t={t}
         />
       ) : null}
     </main>
@@ -779,28 +1147,67 @@ function Metric({ label, value }) {
   );
 }
 
-function AssistantAnswer({ message }) {
+function AssistantAnswer({
+  language,
+  message,
+  onDiscardProposal,
+  onSubmitProposal,
+  proposalStatus,
+  t
+}) {
   const [isOpen, setIsOpen] = useState(false);
-  const summary = message.summary || stripMarkdown(message.text);
-  const details = message.details || message.text;
+  const summary = localizedValue(message.summary, language) ||
+    stripMarkdown(localizedValue(message.text, language));
+  const details = localizedValue(message.details, language) ||
+    localizedValue(message.text, language);
   const evidence = message.evidence ?? [];
+  const candidate = message.proposalCandidate;
+  const canSubmitProposal =
+    candidate && !proposalStatus && onSubmitProposal && onDiscardProposal;
 
   return (
     <div className="answer-card">
       <p className="answer-summary">{summary}</p>
+      {canSubmitProposal ? (
+        <section className="proposal-confirmation">
+          <p>{t("proposalConfirmQuestion")}</p>
+          <strong>{candidate.title}</strong>
+          <div className="proposal-actions">
+            <button
+              onClick={() => onSubmitProposal(candidate, message.conversationId)}
+              type="button"
+            >
+              {t("submitProposal")}
+            </button>
+            <button
+              className="secondary"
+              onClick={() => onDiscardProposal(candidate)}
+              type="button"
+            >
+              {t("discardProposal")}
+            </button>
+          </div>
+        </section>
+      ) : null}
+      {proposalStatus === "submitting" ? (
+        <p className="proposal-status">{t("sending")}</p>
+      ) : null}
+      {proposalStatus === "submitted" ? (
+        <p className="proposal-status">{t("proposalSubmitted")}</p>
+      ) : null}
       <button
         className="details-toggle"
         onClick={() => setIsOpen((current) => !current)}
         type="button"
       >
-        {isOpen ? "Hide detail" : "Show detail"}
+        {isOpen ? t("hideDetail") : t("showDetail")}
       </button>
       {isOpen ? (
         <div className="answer-details">
           {details ? <FormattedMarkdown text={details} /> : null}
           {evidence.length ? (
             <section className="evidence-list">
-              <p className="section-label">Evidence</p>
+              <p className="section-label">{t("evidence")}</p>
               {evidence.map((item, index) => (
                 <article className="evidence-item" key={`${item.title}-${index}`}>
                   <strong>{item.title}</strong>
@@ -876,23 +1283,24 @@ function ApiOptionsDialog({
   onChange,
   onClose,
   onProbe,
-  onReindex
+  onReindex,
+  t
 }) {
   return (
     <div className="modal-backdrop" role="presentation">
       <section
-        aria-label="API options"
+        aria-label={t("apiOptions")}
         aria-modal="true"
         className="api-modal"
         role="dialog"
       >
         <header className="api-modal-header">
           <div>
-            <p className="section-label">API Options</p>
-            <h2>Provider keys</h2>
+            <p className="section-label">{t("apiOptions")}</p>
+            <h2>{t("providerKeys")}</h2>
           </div>
           <button className="icon-button" onClick={onClose} type="button">
-            Close
+            {t("close")}
           </button>
         </header>
 
@@ -901,18 +1309,18 @@ function ApiOptionsDialog({
             <div className="api-provider-header">
               <div>
                 <p className="section-label">Gemini</p>
-                <h3>Generation model</h3>
+                <h3>{t("generationModel")}</h3>
               </div>
               <button
                 disabled={isTestingApi}
                 onClick={() => onProbe("gemini")}
                 type="button"
               >
-                Test
+                {t("test")}
               </button>
             </div>
             <label>
-              API key
+              {t("apiKey")}
               <input
                 autoComplete="off"
                 onChange={(event) => onChange("geminiApiKey", event.target.value)}
@@ -922,15 +1330,16 @@ function ApiOptionsDialog({
               />
             </label>
             <label>
-              Model
+              {t("model")}
               <select
                 onChange={(event) => onChange("geminiModel", event.target.value)}
                 value={apiSettings.geminiModel}
               >
+                <option value="gemini-3.1-flash-lite-preview">
+                  gemini-3.1-flash-lite-preview
+                </option>
                 <option value="gemini-3.5-flash">gemini-3.5-flash</option>
-                <option value="gemini-3.5-pro">gemini-3.5-pro</option>
                 <option value="gemini-2.5-flash">gemini-2.5-flash</option>
-                <option value="gemini-2.5-pro">gemini-2.5-pro</option>
               </select>
             </label>
           </section>
@@ -939,18 +1348,18 @@ function ApiOptionsDialog({
             <div className="api-provider-header">
               <div>
                 <p className="section-label">Pinecone</p>
-                <h3>Vector index</h3>
+                <h3>{t("vectorIndex")}</h3>
               </div>
               <button
                 disabled={isTestingApi}
                 onClick={() => onProbe("pinecone")}
                 type="button"
               >
-                Test
+                {t("test")}
               </button>
             </div>
             <label>
-              API key
+              {t("apiKey")}
               <input
                 autoComplete="off"
                 onChange={(event) => onChange("pineconeApiKey", event.target.value)}
@@ -960,7 +1369,7 @@ function ApiOptionsDialog({
               />
             </label>
             <label>
-              Index host
+              {t("indexHost")}
               <input
                 autoComplete="off"
                 onChange={(event) =>
@@ -977,14 +1386,13 @@ function ApiOptionsDialog({
               onClick={onReindex}
               type="button"
             >
-              Sync Changed D1 Data
+              {t("syncChangedD1Data")}
             </button>
           </section>
         </div>
 
         <p className="api-cache-note">
-          Keys save in this browser local cache. Worker receives them for chat and
-          test requests only.
+          {t("apiCacheNote")}
         </p>
         {apiTestStatus ? <p className="api-test-status">{apiTestStatus}</p> : null}
       </section>

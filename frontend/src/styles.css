@@ -6,6 +6,13 @@
   text-rendering: optimizeLegibility;
 }
 
+html,
+body,
+#root {
+  height: 100%;
+  overflow: hidden;
+}
+
 * {
   box-sizing: border-box;
 }
@@ -13,7 +20,6 @@
 body {
   margin: 0;
   min-width: 320px;
-  min-height: 100vh;
 }
 
 button,
@@ -35,12 +41,16 @@ textarea:disabled {
 }
 
 .app-shell {
-  min-height: 100vh;
+  display: flex;
+  height: 100vh;
+  flex-direction: column;
+  overflow: hidden;
   padding: 24px;
 }
 
 .topbar {
   display: flex;
+  flex: 0 0 auto;
   align-items: flex-end;
   justify-content: space-between;
   gap: 24px;
@@ -89,6 +99,37 @@ p {
   gap: 8px;
 }
 
+.topbar-actions {
+  display: grid;
+  justify-items: end;
+  gap: 10px;
+}
+
+.language-tabs {
+  display: inline-grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  border-radius: 999px;
+  background: #dfe6ee;
+  padding: 4px;
+}
+
+.language-tabs button {
+  min-height: 32px;
+  border-radius: 999px;
+  background: transparent;
+  color: #536071;
+  padding: 0 12px;
+  font-size: 0.8rem;
+  font-weight: 900;
+}
+
+.language-tabs button.active {
+  background: #ffffff;
+  color: #152033;
+  box-shadow: 0 1px 4px rgba(21, 32, 51, 0.12);
+}
+
 .status-strip span,
 .confidence-badge {
   border: 1px solid #ccd4df;
@@ -114,29 +155,39 @@ p {
 
 .workspace {
   display: grid;
+  flex: 1;
   grid-template-columns: 250px minmax(0, 1fr) 360px;
   gap: 16px;
+  width: 100%;
   max-width: 1440px;
   margin: 0 auto;
-  min-height: calc(100vh - 130px);
+  min-height: 0;
   align-items: start;
 }
 
 .sidebar,
 .chat-panel,
-.context-panel {
+.context-panel,
+.right-rail {
   border: 1px solid #d8dee8;
   border-radius: 8px;
   background: #ffffff;
 }
 
 .sidebar,
-.context-panel {
+.context-panel,
+.right-rail {
   padding: 16px;
+}
+
+.sidebar {
+  max-height: 100%;
+  overflow: auto;
 }
 
 .mode-card,
 .approval-panel,
+.rule-csv-panel,
 .rule-card,
 .review-item,
 .metric {
@@ -222,9 +273,8 @@ p {
 
 .chat-panel {
   display: flex;
-  height: calc(100vh - 150px);
-  min-height: 620px;
-  max-height: 840px;
+  height: 100%;
+  min-height: 0;
   min-width: 0;
   flex-direction: column;
   overflow: hidden;
@@ -296,6 +346,47 @@ p {
 .answer-card {
   display: grid;
   gap: 10px;
+}
+
+.proposal-confirmation {
+  display: grid;
+  gap: 8px;
+  border: 1px solid #c8d7ea;
+  border-radius: 8px;
+  background: #f5f9ff;
+  padding: 12px;
+}
+
+.proposal-confirmation strong {
+  color: #152033;
+  font-size: 0.94rem;
+}
+
+.proposal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.proposal-actions button {
+  min-height: 34px;
+  border-radius: 6px;
+  background: #1c5f8f;
+  color: #ffffff;
+  padding: 0 12px;
+  font-size: 0.82rem;
+  font-weight: 800;
+}
+
+.proposal-actions button.secondary {
+  background: #e8edf3;
+  color: #263447;
+}
+
+.proposal-status {
+  color: #405063;
+  font-size: 0.85rem;
+  font-weight: 800;
 }
 
 .answer-summary {
@@ -461,8 +552,52 @@ p {
 .context-panel {
   display: grid;
   align-content: start;
+  grid-template-rows: auto auto minmax(0, 1fr);
   gap: 18px;
-  max-height: calc(100vh - 150px);
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  overflow: hidden;
+}
+
+.right-rail {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  align-content: start;
+  gap: 16px;
+  height: 100%;
+  max-height: 100%;
+  overflow: hidden;
+}
+
+.direction-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  border-radius: 6px;
+  background: #e8edf3;
+  padding: 4px;
+}
+
+.direction-tabs button {
+  min-height: 34px;
+  border-radius: 5px;
+  background: transparent;
+  color: #536071;
+  padding: 0 8px;
+  font-size: 0.78rem;
+  font-weight: 900;
+}
+
+.direction-tabs button.active {
+  background: #ffffff;
+  color: #152033;
+  box-shadow: 0 1px 4px rgba(21, 32, 51, 0.12);
+}
+
+.direction-tab-panel {
+  min-height: 0;
   overflow: auto;
 }
 
@@ -474,6 +609,7 @@ p {
 
 .rule-card,
 .approval-panel,
+.rule-csv-panel,
 .review-item {
   padding: 14px;
 }
@@ -481,8 +617,8 @@ p {
 .approval-panel {
   display: flex;
   flex-direction: column;
-  max-height: 280px;
-  overflow: hidden;
+  max-height: none;
+  overflow: auto;
 }
 
 .approval-panel > p:not(.section-label),
@@ -521,7 +657,7 @@ p {
   resize: vertical;
 }
 
-.rule-card div {
+.rule-card-body {
   display: grid;
   gap: 3px;
   margin-bottom: 8px;
@@ -529,6 +665,8 @@ p {
 
 .rule-card-actions {
   display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
   justify-content: flex-end;
   margin-top: 10px;
 }
@@ -536,6 +674,10 @@ p {
 .rule-card-actions button.secondary {
   background: #e8edf3;
   color: #263447;
+}
+
+.rule-card-actions button.danger {
+  background: #8e2f3c;
 }
 
 .rule-card span,
@@ -715,14 +857,316 @@ p {
   font-weight: 700;
 }
 
+.app-shell.mode-learning {
+  background:
+    radial-gradient(circle at top left, rgba(139, 92, 246, 0.22), transparent 34%),
+    #120f22;
+  color: #eee9ff;
+}
+
+.mode-learning .topbar h1,
+.mode-learning h2,
+.mode-learning .formatted-markdown h3,
+.mode-learning .metric strong,
+.mode-learning .rule-card strong,
+.mode-learning .review-item strong,
+.mode-learning .proposal-confirmation strong,
+.mode-learning .evidence-item strong,
+.mode-learning .answer-summary {
+  color: #faf7ff;
+}
+
+.mode-learning p,
+.mode-learning .formatted-markdown p,
+.mode-learning .formatted-markdown li,
+.mode-learning .composer label,
+.mode-learning .rule-edit-form label {
+  color: #c9bfdf;
+}
+
+.mode-learning .product-name,
+.mode-learning .section-label,
+.mode-learning .message-role,
+.mode-learning .metric span,
+.mode-learning .rule-card span,
+.mode-learning .review-item span,
+.mode-learning .evidence-item span,
+.mode-learning .composer-actions span,
+.mode-learning .proposal-status,
+.mode-learning .csv-status {
+  color: #a79ac1;
+}
+
+.mode-learning .sidebar,
+.mode-learning .chat-panel,
+.mode-learning .context-panel,
+.mode-learning .right-rail,
+.mode-learning .mode-card,
+.mode-learning .approval-panel,
+.mode-learning .rule-csv-panel,
+.mode-learning .rule-card,
+.mode-learning .review-item,
+.mode-learning .metric,
+.mode-learning .message.agent,
+.mode-learning .proposal-confirmation,
+.mode-learning .api-modal,
+.mode-learning .api-provider-card {
+  border-color: #35284f;
+  background: #191329;
+}
+
+.mode-learning .panel-header,
+.mode-learning .composer,
+.mode-learning .answer-details {
+  border-color: #35284f;
+}
+
+.mode-learning .segmented-control,
+.mode-learning .language-tabs,
+.mode-learning .direction-tabs,
+.mode-learning .chat-header-actions button,
+.mode-learning .approval-actions button.secondary,
+.mode-learning .rule-card-actions button.secondary,
+.mode-learning .proposal-actions button.secondary,
+.mode-learning .icon-button,
+.mode-learning .api-provider-header button,
+.mode-learning .api-secondary-action.muted {
+  background: #241b39;
+  color: #ede5ff;
+}
+
+.mode-learning .segmented-control button {
+  color: #bcaee0;
+}
+
+.mode-learning .language-tabs button,
+.mode-learning .direction-tabs button {
+  color: #bcaee0;
+}
+
+.mode-learning .segmented-control button.active,
+.mode-learning .language-tabs button.active,
+.mode-learning .direction-tabs button.active {
+  background: #7c5ac7;
+  color: #ffffff;
+  box-shadow: 0 1px 10px rgba(124, 90, 199, 0.38);
+}
+
+.mode-learning .nav-list button {
+  color: #c8bbdf;
+}
+
+.mode-learning .nav-list button.selected,
+.mode-learning .nav-list button:hover,
+.mode-learning .message.user,
+.mode-learning .details-toggle,
+.mode-learning .api-test-status {
+  border-color: #443363;
+  background: #211833;
+  color: #f0eaff;
+}
+
+.mode-learning .status-strip span,
+.mode-learning .confidence-badge,
+.mode-learning .evidence-item {
+  border-color: #443363;
+  background: #1b142d;
+  color: #ede5ff;
+}
+
+.mode-learning textarea,
+.mode-learning input,
+.mode-learning select,
+.mode-learning .rule-edit-form input,
+.mode-learning .rule-edit-form textarea,
+.mode-learning .api-provider-card input,
+.mode-learning .api-provider-card select {
+  border-color: #4c3a6d;
+  background: #120f22;
+  color: #faf7ff;
+}
+
+.mode-learning textarea::placeholder {
+  color: #9487ad;
+}
+
+.mode-learning .composer button,
+.mode-learning .approval-actions button,
+.mode-learning .rule-card-actions button,
+.mode-learning .proposal-actions button,
+.mode-learning .rule-csv-actions button,
+.mode-learning .rule-csv-actions label,
+.mode-learning .api-provider-header button {
+  background: #7c5ac7;
+  color: #ffffff;
+}
+
+.mode-learning .approval-actions button.danger {
+  background: #9a3f75;
+}
+
+.mode-learning .rule-card-actions button.danger {
+  background: #9a3f75;
+}
+
+.app-shell.mode-output {
+  background:
+    radial-gradient(circle at top right, rgba(96, 165, 250, 0.18), transparent 32%),
+    #0a1424;
+  color: #eaf3ff;
+}
+
+.mode-output .topbar h1,
+.mode-output h2,
+.mode-output .formatted-markdown h3,
+.mode-output .metric strong,
+.mode-output .rule-card strong,
+.mode-output .review-item strong,
+.mode-output .proposal-confirmation strong,
+.mode-output .evidence-item strong,
+.mode-output .answer-summary {
+  color: #f4f9ff;
+}
+
+.mode-output p,
+.mode-output .formatted-markdown p,
+.mode-output .formatted-markdown li,
+.mode-output .composer label,
+.mode-output .rule-edit-form label {
+  color: #c1d4ec;
+}
+
+.mode-output .product-name,
+.mode-output .section-label,
+.mode-output .message-role,
+.mode-output .metric span,
+.mode-output .rule-card span,
+.mode-output .review-item span,
+.mode-output .evidence-item span,
+.mode-output .composer-actions span,
+.mode-output .proposal-status,
+.mode-output .csv-status {
+  color: #9cb8d7;
+}
+
+.mode-output .sidebar,
+.mode-output .chat-panel,
+.mode-output .context-panel,
+.mode-output .right-rail,
+.mode-output .mode-card,
+.mode-output .approval-panel,
+.mode-output .rule-csv-panel,
+.mode-output .rule-card,
+.mode-output .review-item,
+.mode-output .metric,
+.mode-output .message.agent,
+.mode-output .proposal-confirmation,
+.mode-output .api-modal,
+.mode-output .api-provider-card {
+  border-color: #243a59;
+  background: #111d31;
+}
+
+.mode-output .panel-header,
+.mode-output .composer,
+.mode-output .answer-details {
+  border-color: #243a59;
+}
+
+.mode-output .segmented-control,
+.mode-output .language-tabs,
+.mode-output .direction-tabs,
+.mode-output .chat-header-actions button,
+.mode-output .approval-actions button.secondary,
+.mode-output .rule-card-actions button.secondary,
+.mode-output .proposal-actions button.secondary,
+.mode-output .icon-button,
+.mode-output .api-provider-header button,
+.mode-output .api-secondary-action.muted {
+  background: #182942;
+  color: #e0efff;
+}
+
+.mode-output .segmented-control button,
+.mode-output .language-tabs button,
+.mode-output .direction-tabs button {
+  color: #b1c9e6;
+}
+
+.mode-output .segmented-control button.active,
+.mode-output .language-tabs button.active,
+.mode-output .direction-tabs button.active {
+  background: #3b82c4;
+  color: #ffffff;
+  box-shadow: 0 1px 10px rgba(59, 130, 196, 0.36);
+}
+
+.mode-output .nav-list button {
+  color: #bad0ea;
+}
+
+.mode-output .nav-list button.selected,
+.mode-output .nav-list button:hover,
+.mode-output .message.user,
+.mode-output .details-toggle,
+.mode-output .api-test-status {
+  border-color: #2e4b70;
+  background: #14243b;
+  color: #eef6ff;
+}
+
+.mode-output .status-strip span,
+.mode-output .confidence-badge,
+.mode-output .evidence-item {
+  border-color: #2e4b70;
+  background: #111f35;
+  color: #e0efff;
+}
+
+.mode-output textarea,
+.mode-output input,
+.mode-output select,
+.mode-output .rule-edit-form input,
+.mode-output .rule-edit-form textarea,
+.mode-output .api-provider-card input,
+.mode-output .api-provider-card select {
+  border-color: #35577f;
+  background: #0a1424;
+  color: #f4f9ff;
+}
+
+.mode-output textarea::placeholder {
+  color: #839fbd;
+}
+
+.mode-output .composer button,
+.mode-output .approval-actions button,
+.mode-output .rule-card-actions button,
+.mode-output .proposal-actions button,
+.mode-output .rule-csv-actions button,
+.mode-output .rule-csv-actions label,
+.mode-output .api-provider-header button {
+  background: #3b82c4;
+  color: #ffffff;
+}
+
+.mode-output .approval-actions button.danger {
+  background: #815d9a;
+}
+
+.right-rail > .context-panel {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
 @media (max-width: 1120px) {
   .workspace {
     grid-template-columns: 220px minmax(0, 1fr);
   }
 
-  .context-panel {
+  .right-rail {
     grid-column: 1 / -1;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
@@ -736,12 +1180,17 @@ p {
     flex-direction: column;
   }
 
+  .topbar-actions {
+    justify-items: start;
+    width: 100%;
+  }
+
   .status-strip {
     justify-content: flex-start;
   }
 
   .workspace,
-  .context-panel,
+  .right-rail,
   .api-form {
     grid-template-columns: 1fr;
   }

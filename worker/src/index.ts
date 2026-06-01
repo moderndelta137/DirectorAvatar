@@ -111,6 +111,12 @@ interface ChatAnswer {
   relatedDirection: ReturnType<typeof toRule>[];
   echo: string;
   aiProvider: "gemini" | "fallback";
+  proposalCandidate?: ProposalCandidate | null;
+}
+
+interface ProposalCandidate {
+  title: string;
+  content: string;
 }
 
 interface ApiOptions {
@@ -870,7 +876,8 @@ async function createProposedRulesFromAnswer(
 async function insertProposedRule(
   db: D1Database,
   conversationId: string,
-  proposedRule: { title: string; content: string }
+  proposedRule: { title: string; content: string },
+  options: { category?: string; createdBy?: UserRole | "director" } = {}
 ) {
   const id = `rule_${crypto.randomUUID()}`;
 
@@ -882,13 +889,51 @@ async function insertProposedRule(
       id,
       proposedRule.title.slice(0, 180),
       proposedRule.content,
-      "learned",
+      options.category ?? "learned",
       conversationId,
-      "director"
+      options.createdBy ?? "director"
     )
     .run();
 
   return id;
+}
+
+async function createTeamProposal(
+  db: D1Database,
+  body: Record<string, unknown>
+) {
+  const title = asOptionalString(body.title);
+  const content = asOptionalString(body.content);
+  const conversationId = asOptionalString(body.conversationId);
+
+  if (!title || !content || !conversationId) {
+    throw new Error("Proposal title, content, and conversationId are required");
+  }
+
+  const ruleId = await insertProposedRule(
+    db,
+    conversationId,
+    { title, content },
+    { category: "team-proposal", createdBy: "team_member" }
+  );
+  const reviewId = `review_${crypto.randomUUID()}`;
+
+  await db
+    .prepare(
+      "INSERT INTO review_items (id, source_type, source_id, title, content, priority, status) VALUES (?, 'proposal', ?, ?, ?, 'normal', 'open')"
+    )
+    .bind(
+      reviewId,
+      ruleId,
+      `Team proposal: ${title}`.slice(0, 180),
+      content
+    )
+    .run();
+
+  return {
+    rule: await getRule(db, ruleId),
+    reviewItem: (await listReviewItems(db)).find((item) => item.id === reviewId) ?? null
+  };
 }
 
 function extractProposedRules(answer: string) {
@@ -1187,15 +1232,19 @@ function buildFallbackChatAnswer(
       needsDirectorReview: true,
       relatedDirection: [],
       echo: message,
-      aiProvider: "fallback"
+      aiProvider: "fallback",
+      proposalCandidate: null
     };
   }
+
+  const proposalCandidate = buildFallbackProposalCandidate(message);
 
   return {
     answer:
       "## Answer\nPossible, if optional and not required for core success.\n\n## Reason\nApproved direction favors planning over mandatory reflex skill.\n\n## Confidence\nStrong Inference\n\n## Related Direction\n- Avoid reaction-heavy combat\n- Readable battle information\n\n## Risks\nOptional timing can become expected mastery content if rewards are too strong.\n\n## Team Input Wanted\nClarify reward size and failure penalty.\n\n## Report to Director\nYes, if this becomes a core combat feature.",
-    summary:
-      "Possible as optional mastery content, but it should not be required for core success.",
+    summary: proposalCandidate
+      ? "This idea may fit current direction. Confirm if you want to submit it as a proposal for director review."
+      : "Possible as optional mastery content, but it should not be required for core success.",
     details:
       "Current approved direction favors planning, readability, and team discussion over mandatory reflex timing. If timing mechanics provide major rewards or become expected for progression, they risk conflicting with that direction.",
     evidence: [],
@@ -1203,8 +1252,37 @@ function buildFallbackChatAnswer(
     needsDirectorReview: false,
     relatedDirection,
     echo: message,
-    aiProvider: "fallback"
+    aiProvider: "fallback",
+    proposalCandidate
   };
+}
+
+function buildFallbackProposalCandidate(message: string): ProposalCandidate | null {
+  const trimmed = normalizeInlineMarkdown(message).slice(0, 1000);
+
+  if (
+    !/\b(propose|proposal|new idea|new job|add|introduce|suggest)\b/i.test(trimmed)
+  ) {
+    return null;
+  }
+
+  return {
+    title: inferProposalTitle(trimmed),
+    content: trimmed
+  };
+}
+
+function inferProposalTitle(message: string) {
+  const jobMatch = message.match(/\b(?:new\s+)?job[,:\s]+(?:the\s+)?([A-Z][A-Za-z0-9 -]{2,60})/);
+
+  if (jobMatch?.[1]) {
+    return jobMatch[1].trim();
+  }
+
+  return message
+    .replace(/^(i want to|we should|can we|could we|please)\s+/i, "")
+    .slice(0, 80)
+    .trim() || "Team proposal";
 }
 
 function buildLearningPrompt(
@@ -1268,10 +1346,14 @@ function buildOutputPrompt(
     "- Never invent official decisions.",
     "- Collect useful team ideas.",
     "- Mark unclear topics for director review.",
+    "- If the team proposes a concrete idea and it appears compatible with approved direction, say that it may fit and ask whether they want to submit it as a proposal for director review.",
+    "- Do not submit the proposal yourself. Wait for team confirmation.",
     "- Do not make final scope, schedule, budget, or staffing commitments.",
     "- Keep Answer to 1-3 short sentences.",
     "- Put supporting explanation in Reason/Risks, not Answer.",
     "- Related Direction must cite source titles from the official excerpts when possible.",
+    "- Proposal Candidate must be `Yes` only when the team idea is concrete and reasonably compatible with approved direction. Otherwise write `No`.",
+    "- Proposal Draft must restate the team idea as a concise proposed rule or design proposal when Proposal Candidate is `Yes`. Otherwise write `None`.",
     "",
     "Confidence levels:",
     "- Confirmed Direction",
@@ -1287,6 +1369,8 @@ function buildOutputPrompt(
     "## Risks",
     "## Team Input Wanted",
     "## Report to Director",
+    "## Proposal Candidate",
+    "## Proposal Draft",
     "",
     "Approved direction:",
     formatRulesForPrompt(relatedDirection),
@@ -1596,7 +1680,30 @@ async function buildChatAnswer(
       /report to director\s*\n\s*yes/i.test(geminiAnswer),
     relatedDirection,
     echo: message,
-    aiProvider: "gemini"
+    aiProvider: "gemini",
+    proposalCandidate:
+      mode === "output"
+        ? extractProposalCandidate(geminiAnswer, message)
+        : null
+  };
+}
+
+function extractProposalCandidate(
+  answer: string,
+  originalMessage: string
+): ProposalCandidate | null {
+  const candidate = extractSection(answer, "Proposal Candidate");
+  const draft = extractSection(answer, "Proposal Draft");
+
+  if (!/^(yes|true|reasonable|submit)/i.test(candidate.trim()) || !draft.trim()) {
+    return null;
+  }
+
+  const normalizedDraft = normalizeInlineMarkdown(draft);
+
+  return {
+    title: inferProposalTitle(normalizedDraft || originalMessage),
+    content: normalizedDraft || normalizeInlineMarkdown(originalMessage)
   };
 }
 
@@ -1724,6 +1831,7 @@ async function handleChat(request: Request, env: Env, db: D1Database) {
     details: answer.details,
     evidence: answer.evidence,
     confidence: answer.confidence,
+    proposalCandidate: answer.proposalCandidate ?? null,
     proposedRuleId: proposedRuleIds[0] ?? null,
     proposedRuleIds,
     relatedDirection: answer.relatedDirection,
@@ -1909,6 +2017,20 @@ async function handleApi(request: Request, env: Env) {
     return rule ? json({ ok: true, rule }) : notFound();
   }
 
+  if (pathname === "/api/proposals") {
+    if (request.method !== "POST") {
+      return methodNotAllowed();
+    }
+
+    const result = await createTeamProposal(db, await readJson(request));
+    return json({
+      ok: true,
+      ...result,
+      rules: await listRules(db, null),
+      reviewItems: await listReviewItems(db)
+    });
+  }
+
   if (pathname === "/api/documents") {
     return request.method === "GET"
       ? json({ ok: true, documents: await listDocuments(db) })
@@ -1938,6 +2060,16 @@ async function handleApi(request: Request, env: Env) {
     }
 
     const rule = await updateRuleStatus(db, rejectMatch[1], "rejected", null);
+    return rule ? json({ ok: true, rule }) : notFound();
+  }
+
+  const archiveMatch = pathname.match(/^\/api\/rules\/([^/]+)\/archive$/);
+  if (archiveMatch) {
+    if (request.method !== "POST") {
+      return methodNotAllowed();
+    }
+
+    const rule = await updateRuleStatus(db, archiveMatch[1], "archived", null);
     return rule ? json({ ok: true, rule }) : notFound();
   }
 
